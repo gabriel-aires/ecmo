@@ -23,8 +23,8 @@ def step(workspace, action, failure: nil)
 end
 
 def commit(path)
-  Ecmo::Repository.git(path, 'add', '--', 'hosts')
-  Ecmo::Repository.git(path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'Custom recipe')
+  Ecmo::Git.run(path, 'add', '--', 'hosts')
+  Ecmo::Git.run(path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'Custom recipe')
 end
 
 Dir.mktmpdir('ecmo-journey-') do |dir|

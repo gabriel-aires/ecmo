@@ -48,8 +48,8 @@ class WorkspaceTest < Minitest::Test
     assert_raises(Ecmo::Problem) { @workspace.create(@path, 'other') }
     assert_raises(Ecmo::Problem) { Ecmo::Scaffold.add_host(@path, '../invalid') }
     assert_raises(Ecmo::Problem) { Ecmo::Scaffold.add_host(@path, 'cedar') }
-    assert_empty Ecmo::Repository.git(@path, 'remote')
-    assert_empty Ecmo::Repository.git(@path, 'status', '--porcelain')
+    assert_empty Ecmo::Git.run(@path, 'remote')
+    assert_empty Ecmo::Git.run(@path, 'status', '--porcelain')
     @workspace.select_host('maple')
     @workspace.add_host
     assert File.file?(File.join(@path, 'hosts/maple/default.rb'))
@@ -186,7 +186,7 @@ class WorkspaceTest < Minitest::Test
   end
 
   def commit
-    Ecmo::Repository.git(@path, 'add', '--', 'roles', 'hosts')
-    Ecmo::Repository.git(@path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
+    Ecmo::Git.run(@path, 'add', '--', 'roles', 'hosts')
+    Ecmo::Git.run(@path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
   end
 end

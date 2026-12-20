@@ -61,7 +61,7 @@ sequenceDiagram
 
 Each request creates a new worker. The diagram condenses them into one lane. The worker aborts at the **first** failed check. A target mismatch stops the dry run. A plan mismatch stops application. Both leave the operator responsible for checking real host state.
 
-1. [Converge.call](../engine/converge.rb) dispatches inspection or reopens a trusted checkout. [Repository](../engine/repository.rb) reads regular Git blobs, checks the requested host entry and materializes a private temporary copy. It never checks out or loads dirty Ruby files.
+1. [Converge.call](../engine/converge.rb) dispatches inspection or reopens a trusted checkout. [Repository](../engine/repository.rb) uses [Git](../engine/git.rb) to read regular blobs, checks the requested host entry and materializes a private temporary copy. It never checks out or loads dirty Ruby files.
 2. [Connection](../engine/connection.rb) uses Net::SSH's strict verifier and exposes the verified fingerprint. A non-root SSH session supplies the Specinfra backend. [Health](../engine/health.rb) uses one fixed Ubuntu probe per request.
 3. [RecipeRunner](../engine/recipe_runner.rb) supplies that same backend to Itamae. It creates a private parent around the remote scratch directory and attempts cleanup on every normal exit or exception.
 4. [ChangeSet](../engine/change_set.rb) collects Itamae events. Paths for simple files and directories can appear in the window. Commands and content stay out of the activity history. The event digest includes state changes and excludes transient Ruby callback addresses.
