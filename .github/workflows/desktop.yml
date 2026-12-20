@@ -2,7 +2,7 @@ name: Desktop native checks
 on:
   push:
     branches: [main, 'codex/desktop-*']
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', '!desktop/**/*.md', '.github/workflows/desktop.yml']
   pull_request:
     branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
