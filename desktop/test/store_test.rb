@@ -5,6 +5,34 @@ require 'tmpdir'
 require_relative '../engine/store'
 
 class StoreTest < Minitest::Test
+  def test_approval_storage_must_be_private_before_sqlite_opens_it
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'desktop.sqlite3')
+      store = Ecmo::Store.new(dir)
+      store.close
+      assert_equal 0o600, File.stat(path).mode & 0o777
+      File.chmod(0o644, path)
+      assert_raises(Ecmo::Problem) { Ecmo::Store.new(dir) }
+      assert_equal 0o644, File.stat(path).mode & 0o777
+      File.chmod(0o600, path)
+      File.link(path, File.join(dir, 'second-name'))
+      assert_raises(Ecmo::Problem) { Ecmo::Store.new(dir) }
+    end
+  end
+
+  def test_sqlite_sidecar_links_are_rejected_before_recovery
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'desktop.sqlite3')
+      %w[journal wal shm].each do |suffix|
+        link = "#{path}-#{suffix}"
+        File.symlink('absent', link)
+        assert_raises(Ecmo::Problem) { Ecmo::Store.new(dir) }
+        refute File.exist?(path)
+        File.unlink(link)
+      end
+    end
+  end
+
   def test_rejects_public_directory_and_linked_database
     Dir.mktmpdir do |dir|
       File.chmod(0o755, dir)
