@@ -25,7 +25,7 @@ module Package
       stage_application(dir)
       install 'packaging/launch.sh', "#{dir}/ecmo", mode: 0o755
       ruby_runtime(dir)
-      Dir["#{dir}/gems/**/*.so"].each { |lib| strip(lib) }
+      Dir["#{dir}/gems/**/*.so"].each { |lib| strip(lib, "#{dir}/runtime/lib") }
       system "#{dir}/ecmo", '--check', exception: true
       rm_rf "build/#{NAME}"
       mv dir, "build/#{NAME}"
@@ -42,13 +42,25 @@ module Package
 
   def ruby_runtime(dir)
     dest = stage_ruby(dir)
-    strip("#{dest}/bin/ruby")
-    Dir["#{dest}/**/*.so"].each { |lib| strip(lib) }
+    libdir = "#{dest}/lib"
+    stage_shared_ruby(libdir) if RbConfig::CONFIG['ENABLE_SHARED'] == 'yes'
+    strip("#{dest}/bin/ruby", libdir)
+    Dir["#{dest}/**/*.so"].each { |lib| strip(lib, libdir) }
   end
 
-  def strip(file)
+  def stage_shared_ruby(libdir)
+    config = RbConfig::CONFIG
+    source = File.join(config.fetch('libdir'), config.fetch('LIBRUBY_SO'))
+    soname = IO.popen(['patchelf', '--print-soname', source], &:read).strip
+    abort 'Missing Ruby shared library name' unless /\Alibruby[\w.-]+\z/.match?(soname)
+
+    cp source, File.join(libdir, soname)
+  end
+
+  def strip(file, libdir)
     system 'strip', '--strip-unneeded', file, exception: true
-    system 'patchelf', '--remove-rpath', file, exception: true
+    relative = Pathname(libdir).relative_path_from(Pathname(File.dirname(file)))
+    system 'patchelf', '--set-rpath', "$ORIGIN/#{relative}", file, exception: true
   end
 end
 

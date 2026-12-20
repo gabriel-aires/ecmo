@@ -40,6 +40,19 @@ jobs:
         run: bundle exec ruby packaging/native_check.rb
       - name: Check Git, starter repository and private state
         run: bundle exec ruby start.rb --check
+      - name: Build and relocate the Linux archive
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y patchelf xvfb xauth
+          sh packaging/runtime.sh
+          bundle exec ruby packaging/linux.rb
+          (cd dist && sha256sum -c ecmo-libui-linux-x86_64.tar.gz.sha256)
+          dest="$RUNNER_TEMP/ECMO extracted"
+          mkdir "$dest"
+          tar -xzf dist/ecmo-libui-linux-x86_64.tar.gz -C "$dest"
+          ldd "$dest/ecmo-libui/runtime/bin/ruby"
+          env -i HOME="$HOME" LIBUIDIR=/invalid RUBYOPT=-rmissing "$dest/ecmo-libui/ecmo" --check
       - name: Refuse a shared Windows approval directory
         if: runner.os == 'Windows'
         shell: pwsh
