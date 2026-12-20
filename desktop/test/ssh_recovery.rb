@@ -27,6 +27,36 @@ class DropAfterWrite
   end
 end
 
+# The first upload is the repeated dry run. Interrupt the second halfway
+# through the actual transfer, before Itamae can install the staged file.
+class DropDuringUpload
+  attr_reader :interrupted
+
+  def initialize(host)
+    @connection = Ecmo::Connection.new(host)
+  end
+
+  def open
+    @connection.open do |remote, target, key|
+      ssh = remote.get_config(:ssh)
+      scp = remote.get_config(:scp)
+      uploads = 0
+      disconnect = -> { @interrupted = true }
+      scp.define_singleton_method(:upload!) do |*args|
+        uploads += 1
+        super(*args) do |_channel, _name, sent, total|
+          next unless uploads == 2 && sent >= total / 2 && sent < total
+
+          disconnect.call
+          ssh.shutdown!
+          raise Net::SSH::Disconnect, 'simulated interruption'
+        end
+      end
+      yield remote, target, key
+    end
+  end
+end
+
 class RecoveryLab
   RECIPE = <<~RUBY
     directory 'ecmo-recovery' do
@@ -36,7 +66,7 @@ class RecoveryLab
       not_if 'test -f ecmo-recovery/once'
     end
     file 'ecmo-recovery/finished' do
-      content "ready\\n"
+      content "ready\\n" * 16_384
       mode '0600'
     end
   RUBY
@@ -54,6 +84,7 @@ class RecoveryLab
     step(:inspect)
     step(:preview)
     interrupt_apply
+    interrupt_upload
     @ui.close
     @ui = Ecmo::Workspace.new
     raise 'Restart retained a plan' unless @ui.available_actions == [:inspect]
@@ -67,7 +98,7 @@ class RecoveryLab
   def request(payload)
     return @client.request(payload) unless payload[:action] == 'apply'
 
-    Ecmo::Worker.report { Ecmo::Converge.call(payload, connection: DropAfterWrite.new(@host)) }
+    Ecmo::Worker.report { Ecmo::Converge.call(payload, connection: @fault) }
   end
 
   private
@@ -83,11 +114,24 @@ class RecoveryLab
   end
 
   def interrupt_apply
+    @fault = DropAfterWrite.new(@host)
     step(:apply, failed: true)
     raise 'Missing cleanup guidance' unless @ui.message.match?(%r{/tmp/ecmo\.[0-9a-f]{32}})
 
     check('test -f ecmo-recovery/once && test ! -e ecmo-recovery/finished')
     raise 'Unexpected command in history' if @ui.events.to_s.include?('touch ecmo-recovery')
+  end
+
+  def interrupt_upload
+    check('printf original > ecmo-recovery/finished')
+    step(:inspect)
+    step(:preview)
+    @fault = DropDuringUpload.new(@host)
+    step(:apply, failed: true)
+    raise 'Upload fault missed' unless @fault.interrupted
+
+    check('test "$(cat ecmo-recovery/finished)" = original')
+    puts 'Interrupted transfer preserved the original destination'
   end
 
   def recover
@@ -116,7 +160,7 @@ class RecoveryLab
   end
 
   def verify
-    check('test "$(stat -c %a ecmo-recovery)" = 700 && test "$(cat ecmo-recovery/finished)" = ready')
+    check('test "$(stat -c %a ecmo-recovery)" = 700 && test "$(wc -c < ecmo-recovery/finished)" = 98304')
     step(:preview)
     raise 'Unexpected changes' if @ui.enabled?(:apply)
   end
