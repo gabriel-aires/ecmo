@@ -4,11 +4,11 @@ require 'tmpdir'
 require 'fileutils'
 require 'digest'
 require 'rbconfig'
-require 'bundler'
+require_relative 'stage'
 
 # Local evaluation bundles. Run with the Ruby used to compile native extensions.
 module Package
-  extend FileUtils
+  extend Stage
 
   module_function
 
@@ -22,10 +22,10 @@ module Package
     Dir.mktmpdir('stage-', 'build') do |stage|
       dir = File.join(stage, NAME)
       mkdir dir
-      cp_r %w[start.rb engine ui recipes ../LICENSE], dir
+      stage_application(dir)
       install 'packaging/launch.sh', "#{dir}/ecmo", mode: 0o755
       ruby_runtime(dir)
-      gems(dir)
+      Dir["#{dir}/gems/**/*.so"].each { |lib| strip(lib) }
       system "#{dir}/ecmo", '--check', exception: true
       rm_rf "build/#{NAME}"
       mv dir, "build/#{NAME}"
@@ -41,15 +41,7 @@ module Package
   end
 
   def ruby_runtime(dir)
-    version = RbConfig::CONFIG.fetch('ruby_version')
-    src = RbConfig::CONFIG.fetch('rubylibprefix')
-    dest = "#{dir}/runtime"
-    specs = "gems/#{version}/specifications"
-    mkdir_p ["#{dest}/bin", "#{dest}/lib/ruby/#{specs}"]
-    cp_r 'vendor/ruby', "#{dest}/notices"
-    cp RbConfig.ruby, "#{dest}/bin/ruby"
-    cp_r "#{src}/#{version}", "#{dest}/lib/ruby"
-    cp_r "#{src}/#{specs}/default", "#{dest}/lib/ruby/#{specs}"
+    dest = stage_ruby(dir)
     strip("#{dest}/bin/ruby")
     Dir["#{dest}/**/*.so"].each { |lib| strip(lib) }
   end
@@ -57,37 +49,6 @@ module Package
   def strip(file)
     system 'strip', '--strip-unneeded', file, exception: true
     system 'patchelf', '--remove-rpath', file, exception: true
-  end
-
-  def gems(dir)
-    dest = "#{dir}/gems"
-    mkdir_p ["#{dest}/gems", "#{dest}/specifications"]
-    lock = 'packaging/libui.gemfile.lock'
-    cp lock, dir
-    # The lock contains several native variants. Only stage this runtime's resolution.
-    Bundler.load.specs.each { |spec| copy_gem(spec, dest) }
-    Dir["#{dest}/**/*.so"].each { |lib| strip(lib) }
-  end
-
-  def copy_gem(spec, dest)
-    return if spec.default_gem? || spec.name == 'bundler'
-
-    cp spec.loaded_from, "#{dest}/specifications"
-    base = "#{dest}/gems/#{spec.full_name}"
-    cp_r spec.full_gem_path, base
-    native_marker(spec, dest, base) unless spec.extensions.empty?
-  end
-
-  def native_marker(spec, dest, base)
-    # RubyGems installed native libraries under lib/. Keep its completion marker.
-    rm_rf "#{base}/ext"
-    source = spec.gem_build_complete_path
-    marker = source.delete_prefix("#{spec.base_dir}/")
-    raise 'Unexpected gem layout' unless marker.start_with?('extensions/')
-
-    target = File.join(dest, marker)
-    mkdir_p File.dirname(target)
-    cp source, target
   end
 end
 
