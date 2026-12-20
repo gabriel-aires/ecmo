@@ -22,7 +22,8 @@ internal static class Launcher {
         };
         var env = start.EnvironmentVariables;
         foreach (string name in new [] { "RUBYOPT", "RUBYLIB", "RUBYGEMS_GEMDEPS", "LIBUIDIR",
-                                        "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH", "BUNDLE_PATH" })
+                                        "BUNDLE_GEMFILE", "BUNDLE_BIN_PATH", "BUNDLE_PATH", "RUBY_DLL_PATH",
+                                        "RI_DEVKIT", "MSYS2_PATH_TYPE" })
             env.Remove(name);
         env["GEM_HOME"] = env["GEM_PATH"] = Path.Combine(root, "gems");
         env["PATH"] = bin + ";" + Environment.SystemDirectory + ";" + Environment.GetFolderPath(Environment.SpecialFolder.Windows);
