@@ -17,8 +17,10 @@ module Ecmo
       { error: 'Host key missing or changed. Verify it independently before reconnecting.' }
     rescue Net::SSH::AuthenticationFailed
       { error: 'Key refused. Check User, IdentityFile and your SSH agent.' }
-    rescue Timeout::Error
-      { error: 'SSH timed out. Refresh to check the actual state.' }
+    rescue Timeout::Error, Net::SSH::Timeout, Net::SSH::ConnectionTimeout
+      { error: 'SSH timed out. Inspect the host to check the actual state.' }
+    rescue Net::SSH::Disconnect
+      { error: 'SSH disconnected. Inspect the host to check the actual state.' }
     rescue StandardError, SystemExit
       { error: 'Request failed. Check the SSH alias and connection, then inspect again.' }
     end

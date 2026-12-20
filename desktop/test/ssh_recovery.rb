@@ -1,0 +1,149 @@
+# frozen_string_literal: true
+
+# Opt-in, disposable Ubuntu account only. Run outside the offline test suite.
+require 'tmpdir'
+require_relative '../ui/workspace'
+require_relative '../engine/worker'
+
+# Deliberately lose one verified SSH connection after a real write has completed.
+# Keep this fault entirely in the test process. No remote SSH settings change.
+class DropAfterWrite
+  def initialize(host)
+    @connection = Ecmo::Connection.new(host)
+  end
+
+  def open
+    @connection.open do |remote, target, key|
+      remote.define_singleton_method(:run_command) do |command|
+        result = super(command)
+        if command == 'touch ecmo-recovery/once' && result.success?
+          get_config(:ssh).shutdown!
+          raise Net::SSH::Disconnect, 'simulated lost reply'
+        end
+        result
+      end
+      yield remote, target, key
+    end
+  end
+end
+
+class RecoveryLab
+  RECIPE = <<~RUBY
+    directory 'ecmo-recovery' do
+      mode '0700'
+    end
+    execute 'touch ecmo-recovery/once' do
+      not_if 'test -f ecmo-recovery/once'
+    end
+    file 'ecmo-recovery/finished' do
+      content "ready\\n"
+      mode '0600'
+    end
+  RUBY
+
+  def initialize(host)
+    @host = host
+    @client = Ecmo::Client.new
+  end
+
+  def run(path, rounds)
+    prepare(path)
+    @ui = Ecmo::Workspace.new(@host, client: self)
+    @ui.open_repository(path)
+    @ui.trust
+    step(:inspect)
+    step(:preview)
+    interrupt_apply
+    @ui.close
+    @ui = Ecmo::Workspace.new
+    raise 'Restart retained a plan' unless @ui.available_actions == [:inspect]
+
+    recover
+    rounds.times { |index| repair(index + 1) }
+  ensure
+    @ui&.close
+  end
+
+  def request(payload)
+    return @client.request(payload) unless payload[:action] == 'apply'
+
+    Ecmo::Worker.report { Ecmo::Converge.call(payload, connection: DropAfterWrite.new(@host)) }
+  end
+
+  private
+
+  def prepare(path)
+    check('test ! -e ecmo-recovery && test ! -L ecmo-recovery')
+    Dir.mkdir(path)
+    Ecmo::Scaffold.create(path, [@host])
+    file = "hosts/#{@host}/default.rb"
+    File.write(File.join(path, file), RECIPE)
+    Ecmo::Git.run(path, 'add', '--', file)
+    Ecmo::Git.run(path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'Recovery lab')
+  end
+
+  def interrupt_apply
+    step(:apply, failed: true)
+    raise 'Missing cleanup guidance' unless @ui.message.match?(%r{/tmp/ecmo\.[0-9a-f]{32}})
+
+    check('test -f ecmo-recovery/once && test ! -e ecmo-recovery/finished')
+    raise 'Unexpected command in history' if @ui.events.to_s.include?('touch ecmo-recovery')
+  end
+
+  def recover
+    step(:inspect)
+    step(:preview)
+    raise 'Completed step would run twice' unless @ui.changes == ['file']
+
+    step(:apply)
+    verify
+    puts 'Partial write recovered after restart'
+  end
+
+  def repair(index)
+    check('chmod 0755 ecmo-recovery')
+    step(:preview)
+    check('chmod 0750 ecmo-recovery')
+    step(:apply, failed: true)
+    raise 'Expected changed plan' unless @ui.message.include?('plan changed')
+
+    check('test "$(stat -c %a ecmo-recovery)" = 750')
+    step(:inspect)
+    step(:preview)
+    step(:apply)
+    verify
+    puts "Repair #{index} converged"
+  end
+
+  def verify
+    check('test "$(stat -c %a ecmo-recovery)" = 700 && test "$(cat ecmo-recovery/finished)" = ready')
+    step(:preview)
+    raise 'Unexpected changes' if @ui.enabled?(:apply)
+  end
+
+  def check(command)
+    Ecmo::Connection.new(@host).open do |remote|
+      raise 'Disposable host assertion failed' unless remote.run_command(command).success?
+    end
+  end
+
+  def step(action, failed: false)
+    task = @ui.start(action)
+    raise "Disabled #{action}" unless task
+
+    task.join
+    raise 'No reply' unless @ui.poll
+    raise "#{action} failed: #{@ui.message}" unless failed == @ui.identity.nil?
+    raise 'Retained failed plan' if failed && @ui.available_actions != [:inspect]
+  end
+end
+
+host, count = ARGV
+abort 'Use ECMO_DISPOSABLE_LAB=yes with one disposable alias and 1–100 rounds.' unless
+  ENV['ECMO_DISPOSABLE_LAB'] == 'yes' && ARGV.size == 2 && Ecmo::Git.portable_name?(host) &&
+  /\A(?:[1-9]\d?|100)\z/.match?(count)
+Itamae.logger = Logger.new(File::NULL)
+Dir.mktmpdir('ecmo-recovery-') do |dir|
+  ENV['ECMO_DATA_DIR'] = File.join(dir, 'state')
+  RecoveryLab.new(host).run(File.join(dir, 'infra'), count.to_i)
+end
