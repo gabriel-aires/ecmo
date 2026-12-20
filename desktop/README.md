@@ -1,0 +1,114 @@
+# ECMO Desktop
+
+Manage Ubuntu hosts one at a time from a native Ruby and Glimmer LibUI workstation app. Review a Git commit, inspect a machine over SSH, preview an Itamae recipe and apply it. There is no web service, remote agent or scheduled job. Nothing runs while the app is closed.
+
+**Evaluation build** for x86-64 Linux with GTK 3, a graphical display and Git. Tested on Zorin with disposable Ubuntu 24.04 targets. Start with a dedicated unprivileged test account. The desktop app lives separately from the server project. The shipping client uses only LibUI.
+
+![Host inventory and live health](screenshots/libui.png)
+
+[Review slides (PDF)](output/pdf/ecmo-desktop-review.pdf) · [Code map and diagrams](docs/code-map.md) · [Architecture decisions](docs/adr/README.md) · [Test record](docs/validation.md) · [Build and distribution](packaging/README.md)
+
+## First session
+
+1. Configure a direct SSH alias in a trusted `~/.ssh/config`. Specify a non-root user with a writable home and a public key. Load an encrypted private key into your local agent beforehand. ECMO does not enable agent forwarding, password prompts, proxy commands or automatic sudo.
+
+   ```sshconfig
+   Host cedar
+       HostName 192.0.2.44
+       User deploy
+       IdentityFile ~/.ssh/id_ed25519
+       IdentitiesOnly yes
+   ```
+
+2. Confirm the host fingerprint independently through your VPS console before accepting it with `ssh cedar`. Unknown and changed keys stop the connection. Set `ECMO_SSH_CONFIG` to use another trusted profile. The sidebar lists literal aliases from the main file. Use **Host → Pin or unpin alias** for favorites.
+3. Run `./build/ecmo-libui/ecmo cedar` after a build. For a locally built archive and its adjacent checksum, extract into a fresh directory. The archive is unsigned. The checksum only detects corruption.
+
+   ```sh
+   sha256sum -c ecmo-libui-linux-x86_64.tar.gz.sha256
+   tar -xzf ecmo-libui-linux-x86_64.tar.gz
+   ./ecmo-libui/ecmo cedar
+   ```
+
+4. **Inspect** reads the destination, OS, system state, uptime, CPUs, RAM and root disk over SSH. The **Recipe** tab shows the destination and host key. You can inspect without opening a repository.
+5. Type `cedar,birch` in the alias field and select **New repo** with an empty folder. ECMO makes an unsigned local initial commit with no remote. Alternatively, clone your private infrastructure repository using Git and **Open** its root. Select one host in the sidebar. **Host → Add to repository** creates files for a new alias without committing.
+6. In **Source**, review the entire committed tree, especially included roles, helpers and templates. **Trust this commit** allows local Ruby execution for all its hosts. Trust each new revision once. **Repository → Revoke trust** removes that decision. ECMO does not check Git signatures or pull updates.
+7. Choose a recipe, **Inspect**, then **Preview**. Check **Recipe** for the target, entry point and proposed resources. **Apply** becomes available only for a nonempty plan. Verify the result and preview again. After a timeout or unexpected result, inspect the actual host before retrying. A failed run may have made partial changes.
+
+![Reviewing committed Ruby with Rouge](screenshots/source.png)
+
+## Configure a host
+
+```text
+hosts/
+  cedar/
+    node.json       # host values, shared role order and task settings
+    default.rb      # compose roles
+    backups.rb      # run just one shared role
+    staging.rb      # independent task
+  birch/            # same layout, independent values
+roles/
+  backups/default.rb
+  identity/default.rb
+  identity/templates/identity.erb
+  helpers.rb
+```
+
+Use **Parameters** to edit the selected host's committed JSON. For example, this version of Birch only manages an identity file by default. The backup role remains available on demand. Staging uses a different directory and allows group access.
+
+```json
+{
+  "host": "birch",
+  "roles": ["identity"],
+  "settings": {
+    "identity": {"name": "ecmo-host.txt", "mode": "0600", "label": "Edge"},
+    "backups": {"name": "ecmo-backups", "mode": "0700"}
+  },
+  "tasks": {
+    "staging": {"name": "ecmo-imports", "mode": "0750"}
+  }
+}
+```
+
+**Save local draft** writes only this host's node.json. **Reset editor to commit** discards unsaved text. Once saved, use Git or your editor to revise a draft. ECMO refuses to overwrite local changes and blocks execution for a modified host parameter file. Save before closing the window. Other uncommitted files are ignored during execution.
+
+```sh
+git diff -- hosts/birch/node.json
+git add -- hosts/birch/node.json
+git commit -m "Set Birch identity and import directory" -- hosts/birch/node.json
+```
+
+**Reload**, review the new commit, then inspect and preview. In the starter, `host` is display data. The folder name selects the SSH alias. Each role name must appear once at most and match an existing `roles/<name>/default.rb`. Use `[]` for no default roles. A host may also consist entirely of independent Ruby files. Only immediate `.rb` files under a host are selectable. Helpers can live in subdirectories. Role, task and custom keys are passed through Itamae's node object. The app validates JSON and role references. Each recipe is responsible for its own input checks.
+
+![Parameter editor](screenshots/parameters.png)
+
+**Starter effects** are limited to the SSH user's home. The backup example prepares a directory, without taking a backup. Identity replaces the entire named text file. Staging creates a directory only when selected. Names, labels and modes are constrained by the examples. [Read their rules](recipes/starter/README.md). Removing a role or renaming a path leaves previously managed resources in place.
+
+## Bring your own roles
+
+Copy reviewed source into `roles/<name>/`, commit it with any new settings and add the role name to the desired host lists. For an independent action, add a file such as `hosts/cedar/report.rb` that reads `node.fetch('tasks').fetch('report')`. Start with [staging.rb](recipes/host/staging.rb) or the [identity template role](recipes/starter/roles/identity/default.rb). Validate values before use. Prefer Itamae resources to interpolating inputs into commands. Use the same workflow for personal, community and purchased code. No account, license service or privileged recipe class is involved.
+
+Keep a dedicated complete clone with a regular .git directory. Use simple filenames, UTF-8 text, up to 512 files and 2 MiB of committed content. Symlinks, submodules, binary files and most hidden names are rejected. Keep secrets out of this repository, even if private.
+
+## Trust and recovery
+
+- **Preview runs executable code on your workstation.** Ruby, templates and remote guards can have side effects. Only use code you would run directly. The separate worker isolates dependencies and output. It has your workstation privileges. Use trusted SSH accounts and workstations.
+- The worker reads committed Git blobs into a private temporary tree. Apply rechecks the approved snapshot, destination and SSH key, then repeats the dry run and compares Itamae events. If the plan differs, inspect and preview again. These checks cannot make arbitrary code deterministic or eliminate concurrent filesystem changes. There is no automatic rollback.
+- The worker creates temporary remote scratch space beneath a private directory and attempts cleanup on exit. After interruption, verify ownership and that no jobs are active before removing leftover scratch directories.
+- **Activity** shows up to 100 outcomes per repository and host. Sequel stores this history, pins, workspace and commit approvals in `~/.local/share/ecmo/desktop.sqlite3`. Override the directory with `ECMO_DATA_DIR` (owned by you, mode 0700). Plans, credentials, source and raw recipe logs are excluded. Treat the database as trusted local state. A fresh data directory requires fresh approvals.
+
+## Build and test
+
+Follow the [packaging guide](packaging/README.md) for the locked development environment, native tests and Linux bundle. Run `./build/ecmo-libui/ecmo --check` for a local runtime check.
+
+For the optional SSH journey use **two disposable Ubuntu accounts with empty home directories apart from SSH setup**. This creates files and changes permissions. Set `ECMO_DISPOSABLE_LAB=yes` and run `bundle exec ruby test/ssh_journey.rb birch cedar` with your test aliases and the quality Gemfile. It exercises custom code, stale commit refusal, different per-host settings, a standalone task and convergence.
+
+## Review in six parts
+
+The draft PRs form a stack. Review the changes relative to each PR's stated base. Start with the oldest. If you squash or rebase, update each dependent branch to avoid reviewing the same changes twice.
+
+1. [Desktop decisions](https://github.com/gabriel-aires/ecmo/pull/1) explain the security and usability tradeoffs.
+2. [Infrastructure layout](https://github.com/gabriel-aires/ecmo/pull/2) shows generated examples and Git snapshot checks.
+3. [Execution engine](https://github.com/gabriel-aires/ecmo/pull/3) follows the SSH identity and preview.
+4. [Native window](https://github.com/gabriel-aires/ecmo/pull/4) covers the operator experience.
+5. [Delivery](https://github.com/gabriel-aires/ecmo/pull/5) covers packaging and test thresholds.
+6. [Code map](docs/code-map.md) ties the implementation to the design decisions.
