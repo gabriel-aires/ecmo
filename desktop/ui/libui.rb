@@ -66,7 +66,7 @@ module Ecmo
         sortable false
         cell_rows []
         on_selection_changed do |_, index|
-          if !@rendering && !@workspace.busy && index.is_a?(Integer) && index >= 0
+          if !@rendering && @editor.switchable? && index.is_a?(Integer) && index >= 0
             change { @workspace.select_host(@workspace.hosts.fetch(index)) }
           end
         end
@@ -93,9 +93,9 @@ module Ecmo
     end
 
     def parameter_tab
-      @editor.build do |action, text|
+      @editor.build do |action|
         if action == :save
-          change { @workspace.save_parameters(text) }
+          change { @editor.save }
         elsif !@rendering
           update_actions
         end

@@ -24,20 +24,37 @@ module Ecmo
     end
 
     def refresh
-      key = [@workspace.repository, @workspace.host]
-      return if key == @key
-
-      @key = key
-      @params.text = original
       repo = @workspace.repository
+      host = @workspace.host
+      key = [repo, host]
+      dirty = @workspace.recipe && !repo.parameters_current?(host)
+      # Never replace unsaved text on a repaint, even if another editor wrote to disk.
+      reset if key != @key || (@dirty && !dirty && !@editing)
+      @dirty = dirty
+      @key = key
       @roles.text = repo ? "Available roles    #{repo.role_names.join(', ')[0, 85]}" : 'Open a repository first.'
     end
 
+    def save
+      return if @workspace.busy || !@workspace.recipe
+
+      text = @params.text
+      @workspace.save_parameters(text)
+      @baseline = text
+    end
+
+    def reset
+      @baseline = @workspace.recipe ? @workspace.repository.parameters(@workspace.host) : ''
+      @params.text = @baseline
+    end
+
     def update
-      @dirty = @workspace.recipe && !@workspace.repository.parameters_current?(@workspace.host)
-      @editing = @params.text != original && !@dirty
-      @save.enabled = @restore.enabled = @editing && !@workspace.busy
-      @params.enabled = !@workspace.recipe.nil? && !@dirty && !@workspace.busy
+      idle = !@workspace.busy
+      @editing = @params.text != @baseline
+      writable = idle && !@dirty
+      @restore.enabled = idle && @editing
+      @save.enabled = writable && @editing
+      @params.enabled = @workspace.recipe && (writable || (idle && @editing))
     end
 
     def switchable?
@@ -49,30 +66,28 @@ module Ecmo
     end
 
     def status
-      return @workspace.message if @workspace.busy
-      return 'Local node.json differs from this commit. Commit or restore it in Git, then reload.' if @dirty
+      return 'Local node.json changed. Copy your edits before resetting the editor.' if @editing && @dirty
       return 'Unsaved parameters. Save a draft or reset the editor before switching hosts or running.' if @editing
+      if @dirty && !@workspace.busy
+        return 'Local node.json differs from this commit. Commit or restore it in Git, then reload.'
+      end
 
       @workspace.message
     end
 
     private
 
-    def original
-      @workspace.recipe ? @workspace.repository.parameters(@workspace.host) : ''
-    end
-
     def controls(&changed)
       horizontal_box {
         stretchy false
         @restore = button('Reset editor to commit') {
           on_clicked do
-            @params.text = original
+            reset
             changed.call
           end
         }
         @save = button('Save local draft') {
-          on_clicked { changed.call(:save, @params.text) }
+          on_clicked { changed.call(:save) }
         }
       }
     end
