@@ -14,27 +14,41 @@ module Ecmo
       action, host = request.values_at(:action, :host)
       raise Problem, 'Unknown action.' unless %w[inspect preview apply].include?(action)
 
-      repo = reviewed(request.fetch(:repository)) unless action == 'inspect'
+      recipe = action != 'inspect'
+      reviewed(request.fetch(:repository)) if recipe
       (connection || Connection.new(host)).open do |remote, target, key|
         identity = { target: target, key: key }
-        raise Problem, 'SSH destination or host key changed. Inspect again.' if repo && identity != request[:identity]
+        raise Problem, 'SSH destination or host key changed. Inspect again.' if recipe && identity != request[:identity]
 
         result = { identity: identity, health: Health.read(remote) }
-        next result unless repo
+        next result unless recipe
 
-        result.merge(run_entry(repo, request, remote))
+        result.merge(run_entry(request, remote))
       end
     end
 
-    def self.run_entry(repo, request, remote)
-      host, recipe = request.values_at(:host, :recipe)
-      repo.materialize(host, recipe) do |file, nodes|
-        job = new(remote, file, nodes)
-        context = [repo.identity, host, recipe, request.fetch(:identity)]
-        case request.fetch(:action)
-        when 'preview' then job.preview(context)
-        when 'apply' then job.apply(context, request[:plan])
-        end
+    def self.run_entry(request, remote)
+      context = request.fetch_values(:repository, :host, :recipe, :identity)
+      if request[:action] == 'apply' && !request[:plan].is_a?(String)
+        raise Problem, 'Preview the recipe before applying.'
+      end
+
+      preview = with_snapshot(request, remote) { |job| job.preview(context) }
+      return preview if request[:action] == 'preview'
+
+      unless request[:plan] == preview[:plan]
+        raise Problem, 'The plan changed. Inspect and preview again before applying.'
+      end
+
+      with_snapshot(request, remote, &:execute)
+    end
+
+    # A connection or dry run can take minutes. Recheck the checkout and
+    # approval after each wait and never execute a dry run's working files.
+    def self.with_snapshot(request, remote)
+      repo = reviewed(request.fetch(:repository))
+      repo.materialize(request.fetch(:host), request.fetch(:recipe)) do |file, nodes|
+        yield new(remote, file, nodes)
       end
     end
 
@@ -61,11 +75,7 @@ module Ecmo
       changes.summary.merge(plan: changes.plan_for(context))
     end
 
-    def apply(context, expected)
-      unless expected.is_a?(String) && expected == preview(context)[:plan]
-        raise Problem, 'The plan changed. Inspect and preview again before applying.'
-      end
-
+    def execute
       run(preview: false).summary
     end
 
