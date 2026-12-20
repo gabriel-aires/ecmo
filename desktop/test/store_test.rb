@@ -5,6 +5,15 @@ require 'tmpdir'
 require_relative '../engine/store'
 
 class StoreTest < Minitest::Test
+  def test_windows_check_fails_closed_when_policy_blocks_the_script
+    store = Ecmo::Store.allocate
+    def store.system(*, **)
+      nil
+    end
+    error = assert_raises(Ecmo::Problem) { store.send(:check_windows_directory, 'C:/Example Folder') }
+    assert_match(/PowerShell policy/, error.message)
+  end
+
   def test_approval_storage_must_be_private_before_sqlite_opens_it
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'desktop.sqlite3')

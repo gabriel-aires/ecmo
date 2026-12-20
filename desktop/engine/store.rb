@@ -8,15 +8,15 @@ module Ecmo
   # Only local preferences and outcomes. No SSH credentials, plan tokens,
   # raw diffs, recipe bodies or authoritative host configuration.
   class Store
-    def initialize(dir = ENV.fetch('ECMO_DATA_DIR', File.expand_path('~/.local/share/ecmo')))
-      FileUtils.mkdir_p(dir, mode: 0o700)
-      stat = File.lstat(dir)
-      unless stat.directory? && stat.owned? && stat.mode.nobits?(0o077)
-        raise Problem, 'ECMO needs a private data directory owned by you (0700).'
-      end
+    def self.default_directory
+      return File.join(ENV.fetch('LOCALAPPDATA'), 'ECMO') if Gem.win_platform?
 
-      file = File.join(dir, 'desktop.sqlite3')
-      check_database_files(file)
+      File.expand_path('~/.local/share/ecmo')
+    end
+
+    def initialize(dir = ENV.fetch('ECMO_DATA_DIR') { Store.default_directory })
+      file = File.expand_path('desktop.sqlite3', dir)
+      Gem.win_platform? ? check_windows_directory(File.dirname(file)) : check_posix_storage(file)
       @db = Sequel.sqlite(file, timeout: 3000, max_connections: 1)
       create_schema
       @runs = Sequel::Model(@db[:runs])
@@ -78,6 +78,26 @@ module Ecmo
     end
 
     private
+
+    def check_windows_directory(dir)
+      script = File.expand_path('private_state.ps1', __dir__)
+      powershell = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+      return if system(powershell, '-NoProfile', '-NonInteractive', '-File', script, dir,
+                       out: File::NULL, err: File::NULL)
+
+      raise Problem, 'Cannot verify private Windows storage. Check PowerShell policy and folder permissions.'
+    end
+
+    def check_posix_storage(file)
+      dir = File.dirname(file)
+      FileUtils.mkdir_p(dir, mode: 0o700)
+      stat = File.lstat(dir)
+      unless stat.directory? && stat.owned? && stat.mode.nobits?(0o077)
+        raise Problem, 'ECMO needs a private data directory owned by you (0700).'
+      end
+
+      check_database_files(file)
+    end
 
     # A writable approval database can authorize local Ruby. Check existing
     # files before SQLite opens them, including files used for crash recovery.
