@@ -23,8 +23,14 @@ module Ecmo
         backend = Backend.new(remote: remote, sudo: false)
         yield Itamae::Runner.new(backend, tmp_dir: "#{dir}/work", dry_run: preview, node_json: nodes)
       ensure
-        remote.run_command(['rm', '-rf', '--', dir])
+        clean_up(remote, dir)
       end
+    end
+
+    def self.clean_up(remote, dir)
+      return if remote.run_command(['rm', '-rf', '--', dir]).success?
+
+      raise Problem, 'Scratch cleanup failed. Check private /tmp/ecmo.* directories before retrying.'
     end
   end
 end

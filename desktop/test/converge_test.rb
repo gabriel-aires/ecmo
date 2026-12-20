@@ -94,6 +94,14 @@ class ConvergeTest < Minitest::Test
     assert_raises(Ecmo::Problem) { Ecmo::Health.read(@remote) }
   end
 
+  def test_cleanup_failure_cannot_be_reported_as_a_success
+    error = assert_raises(Ecmo::Problem) do
+      Ecmo::RecipeRunner.open(@remote, preview: false) { @remote.status = 1 }
+    end
+    assert_match(/cleanup failed/, error.message)
+    assert_equal @remote.commands.first.last, @remote.commands.last.last
+  end
+
   def test_resource_events_only_expose_safe_paths
     handler = Ecmo::ChangeSet.new
     ['logs/report', 'echo secret'].each do |name|
