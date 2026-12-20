@@ -30,6 +30,16 @@ flowchart LR
 
 ## 2. Follow Apply
 
+The workspace clears a preview at two different scopes. See the [transition tests](../test/workspace_test.rb) for the expected behavior.
+
+| When this happens | What survives |
+| --- | --- |
+| Select another recipe or grant trust in this window | The inspected host and health remain. `clear_recipe_result` removes the plan, resource list and change summary together. |
+| Start an action | The request captures the previous plan. The workspace immediately drops its copy. Only a successful Preview can supply a new plan. |
+| Change host, reload the repository, save a draft, revoke trust in this window or receive a worker error | `reset` clears the inspection and the recipe result. Inspect again. |
+
+One render shares one trust lookup. Starting an action checks again, and the worker independently checks the repository and stored trust. A second window can change SQLite between checks. ECMO has no cross-window revocation log and cannot cancel a running recipe by revoking trust.
+
 ```mermaid
 sequenceDiagram
   actor Operator

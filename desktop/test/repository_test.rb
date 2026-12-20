@@ -100,6 +100,31 @@ class RepositoryTest < Minitest::Test
     assert_raises(Ecmo::Problem) { Ecmo::Repository.new(@path) }
   end
 
+  def test_links_are_never_materialized
+    File.symlink('/etc/passwd', File.join(@path, 'roles/link.rb'))
+    commit
+    assert_raises(Ecmo::Problem) { Ecmo::Repository.new(@path) }
+  end
+
+  def test_roles_are_ordered_unique_existing_names_and_optional_for_standalone_recipes
+    assert_equal %w[backups identity], @repo.role_names
+    ['[]', '{"roles":null}', '{"roles":["../x"]}', '{"roles":["unknown"]}',
+     '{"roles":["identity","identity"]}', '{"roles":[],"roles":[]}'].each do |invalid|
+      assert_raises(Ecmo::Problem) { @repo.save_parameters('oak', invalid) }
+    end
+    assert_equal({}, @repo.validate_parameters('{}'))
+    assert_equal [], @repo.validate_parameters('{"roles":[]}')['roles']
+    assert @repo.parameters_current?('oak')
+  end
+
+  def test_draft_never_follows_a_link
+    file = File.join(@path, 'hosts/oak/node.json')
+    File.rename(file, "#{file}.copy")
+    File.symlink("#{file}.copy", file)
+    assert_raises(Ecmo::Problem) { @repo.save_parameters('oak', '{}') }
+    assert_equal @repo.parameters('oak'), File.read("#{file}.copy")
+  end
+
   private
 
   def commit
