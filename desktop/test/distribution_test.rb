@@ -69,6 +69,8 @@ class DistributionTest < Minitest::Test
   def test_scoop_hash_and_shortcut
     digest = archive(Distribution::WINDOWS, 'ecmo-desktop/ecmo-desktop.exe')
     manifest = JSON.parse(@release.scoop)
+    refute manifest.key?('depends')
+    assert_includes manifest.fetch('notes'), 'C:\Program Files\Git'
     assert_equal digest, manifest.dig('architecture', '64bit', 'hash')
     assert_equal 'ecmo-desktop.exe', manifest.fetch('bin')
     assert_equal [['ecmo-desktop.exe', 'ECMO Desktop']], manifest.fetch('shortcuts')
