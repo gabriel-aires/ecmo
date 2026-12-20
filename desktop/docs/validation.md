@@ -17,11 +17,15 @@ The Zorin Linux workstation ran the packaged CRuby 4.0.9 runtime against two dis
 
 ## Release rehearsal
 
+The [native workflow at 303ccc6](https://github.com/gabriel-aires/ecmo/actions/runs/50643805299) exercises Ubuntu x86-64, macOS on Intel and Apple Silicon, and Windows x64. It extracts archives into paths with spaces and starts the worker without contacting a server. It also checks that Windows rejects a shared approval directory. Only the Linux desktop has completed the two-host SSH journey.
+
+**Lesson from relocation.** A successful start left a failure hidden on both Macs. Launching the child through Ruby's configured path loaded an incompatible Ruby library. The [client](../engine/client.rb) now selects the adjacent interpreter in a package. Keep the worker round trip in `--check` even when all libraries load in the parent.
+
 Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed the actual tarball, generated and signed its Homebrew cask, then verified both. The extracted launcher passed `--check` with invalid inherited Ruby and LibUI settings. [Negative tests](../test/signature_test.rb) cover a different key, identity, version, filename and modified content. No production key was used.
 
 ## Quality checks
 
-The [review commands](../packaging/README.md) passed **56 tests and 426 assertions** with no skips. SimpleCov reported 1,050 of 1,112 executable lines (94.42%) and 283 of 349 branches (81.08%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
+The [review commands](../packaging/README.md) passed **56 tests and 426 assertions** with no skips on Zorin. SimpleCov reported 1,052 of 1,115 executable lines (94.34%) and 284 of 353 branches (80.45%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 
 RuboCop 1.93.0 inspected 48 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
 

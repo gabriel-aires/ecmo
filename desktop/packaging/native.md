@@ -39,7 +39,9 @@ Before distribution, follow Apple's [guidance on nonstandard bundle layouts](htt
 
 ## Windows x64
 
-Install Git for Windows at `C:\Program Files\Git`. The launcher uses the .NET Framework x64 compiler. The local storage check requires Windows PowerShell 5.1 and a policy allowing the reviewed script. Do not disable execution policy to make a build pass.
+Install Git for Windows at `C:\Program Files\Git`. Building the launcher requires the .NET Framework x64 compiler. The local storage check requires Windows PowerShell 5.1 and a policy allowing the reviewed script. Do not disable execution policy to make a build pass.
+
+Use a trusted RubyInstaller environment. If Devkit lives outside the Ruby installation, set `RI_DEVKIT` to its absolute Windows path ending in `msys64` before building. Review the printed DLL locations. Stop and investigate an unexpected path instead of widening the allowed directories.
 
 ```sh
 bundle exec ruby packaging/windows.rb
