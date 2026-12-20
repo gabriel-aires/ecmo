@@ -39,5 +39,8 @@ jobs:
       - name: Load native extensions and exercise SQLite
         run: bundle exec ruby packaging/native_check.rb
       - name: Check Git, starter repository and private state
-        if: runner.os != 'Windows'
         run: bundle exec ruby start.rb --check
+      - name: Refuse a shared Windows approval directory
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows_state_test.ps1
