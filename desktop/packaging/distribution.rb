@@ -51,7 +51,8 @@ module Distribution
       download = artifact(WINDOWS, "ecmo-desktop/#{exe}")
       JSON.pretty_generate(
         version: @version, description: 'Manage Ubuntu hosts over SSH with reviewed Itamae recipes',
-        homepage: HOMEPAGE, license: 'MPL-2.0', depends: 'git',
+        homepage: HOMEPAGE, license: 'MPL-2.0',
+        notes: 'Requires Git for Windows installed at C:\Program Files\Git and Windows PowerShell 5.1.',
         architecture: { '64bit' => download }, extract_dir: 'ecmo-desktop',
         bin: exe, shortcuts: [[exe, 'ECMO Desktop']]
       )
