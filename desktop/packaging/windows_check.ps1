@@ -1,11 +1,12 @@
 $ErrorActionPreference = 'Stop'
 $archive = 'dist/ecmo-desktop-windows-x86_64.zip'
-tar -a -cf $archive -C build ecmo-desktop
+$tar = Join-Path ([Environment]::SystemDirectory) 'tar.exe'
+& $tar -a -cf $archive -C build ecmo-desktop
 if ($LASTEXITCODE) { throw 'Archive failed' }
 
 $dest = Join-Path $env:RUNNER_TEMP 'ECMO extracted'
 New-Item -ItemType Directory -Path $dest | Out-Null
-tar -xf $archive -C $dest
+& $tar -xf $archive -C $dest
 if ($LASTEXITCODE) { throw 'Extraction failed' }
 
 $launcher = Join-Path $dest 'ecmo-desktop\ecmo-desktop.exe'
