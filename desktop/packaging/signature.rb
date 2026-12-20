@@ -3,12 +3,16 @@
 require 'English'
 
 module Distribution
+  LINUX = 'ecmo-libui-linux-x86_64.tar.gz'
+  MAC_ARM = 'ecmo-desktop-macos-arm64.zip'
+  MAC_INTEL = 'ecmo-desktop-macos-x86_64.zip'
+  WINDOWS = 'ecmo-desktop-windows-x86_64.zip'
+
   # The namespace binds the release and artifact name even when a download
   # URL is reused. Only OpenSSH handles keys and signature formats.
   class Signature
     IDENTITY = 'ecmo-desktop'
-    FILES = %w[ecmo-libui-linux-x86_64.tar.gz ecmo-desktop-macos-universal.zip
-               ecmo-desktop-windows-x86_64.zip ecmo-desktop.rb ecmo-desktop.json].freeze
+    FILES = [LINUX, MAC_ARM, MAC_INTEL, WINDOWS, 'ecmo-desktop.rb', 'ecmo-desktop.json'].freeze
 
     def initialize(version, file)
       raise ArgumentError, 'Use a numeric release version' unless /\A\d+\.\d+\.\d+\z/.match?(version)
