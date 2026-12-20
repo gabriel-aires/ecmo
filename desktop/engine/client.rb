@@ -3,6 +3,7 @@
 require 'json'
 require 'open3'
 require 'rbconfig'
+require 'timeout'
 
 module Ecmo
   # Send exactly one request to a fresh process. Recipe logs stay off the JSON channel.
@@ -16,12 +17,41 @@ module Ecmo
              RbConfig.ruby
            end
 
-    def request(payload)
-      output, status = Open3.capture2({ 'SUDO_PASSWORD' => nil }, RUBY, WORKER,
-                                      stdin_data: JSON.generate(payload), err: File::NULL)
-      raise 'Worker stopped' unless status.success?
+    # Allow the 120-second SSH deadline to unwind before the parent intervenes.
+    def initialize(deadline: 150)
+      @deadline = deadline
+    end
 
-      JSON.parse(output, symbolize_names: true)
+    def request(payload)
+      Open3.popen2({ 'SUDO_PASSWORD' => nil }, RUBY, WORKER, err: File::NULL) do |input, output, child|
+        exchange(input, output, child, payload)
+      end
+    end
+
+    private
+
+    def exchange(input, output, child, payload)
+      Timeout.timeout(@deadline) do
+        input.write(JSON.generate(payload))
+        input.close
+        reply = output.read
+        raise 'Worker stopped' unless child.value.success?
+
+        JSON.parse(reply, symbolize_names: true)
+      end
+    rescue Timeout::Error
+      { error: 'Worker timed out. Check for running jobs and inspect the host before retrying.' }
+    ensure
+      # Open3 joins its child on block exit. Stop a stuck worker before that
+      # join, including one which closed stdout but never exited.
+      stop(child) if child.alive?
+    end
+
+    def stop(child)
+      Process.kill('KILL', child.pid)
+    rescue Errno::ESRCH
+      # Worker exited between the liveness check and signal.
+      nil
     end
   end
 end
