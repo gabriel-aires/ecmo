@@ -39,11 +39,14 @@ Run the extracted launcher on a machine without a development Ruby installation.
 
 Follow the [release signing guide](signing.md) to authenticate archives before inspection and sign the resulting manifests. The signature binds the selected version and filename.
 
-These examples use a placeholder version. The generator reads the actual archives, checks for expected entries and calculates SHA-256. It does not upload anything, authenticate a publisher or verify a platform signature. Use a clean release folder. Review, sign and verify the release artifacts separately before publishing.
+These examples use a placeholder version. Release mode requires an independent allowed-signers file and checks the adjacent OpenSSH signature before listing each archive and calculating SHA-256. Local mode accepts unsigned inputs and emits only local file URLs. Use a private staging folder without concurrent writers. The generator does not upload anything or verify platform signatures.
 
 ```sh
 ruby packaging/distribution.rb brew 0.1.0 dist --local > build/ecmo-desktop.rb
-ruby packaging/distribution.rb brew 0.1.0 dist
+export ECMO_RELEASE_SIGNERS="$HOME/.ssh/ecmo-release-signers"
+ruby packaging/distribution.rb brew 0.1.0 dist > dist/ecmo-desktop.rb
+ruby packaging/signature.rb sign 0.1.0 dist/ecmo-desktop.rb "$HOME/.ssh/ecmo-release.pub"
+ruby packaging/signature.rb verify 0.1.0 dist/ecmo-desktop.rb "$ECMO_RELEASE_SIGNERS"
 ```
 
 For a private local exercise, put the first output into `Casks/ecmo-desktop.rb` in a test tap. Install that tap's cask with `brew install --cask --require-sha owner/test/ecmo-desktop`, run `ecmo-desktop --check`, then uninstall it. A local file URL only works on the producing machine. For release use the second output after verifying the assets at the matching GitHub release tag `desktop-v0.1.0`. See the [Homebrew Cask Cookbook](https://docs.brew.sh/Cask-Cookbook) and [tap maintenance guide](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap).
@@ -51,7 +54,7 @@ For a private local exercise, put the first output into `Casks/ecmo-desktop.rb` 
 | Generator | Required artifacts | Status |
 | --- | --- | --- |
 | `brew` | ecmo-libui-linux-x86_64.tar.gz | Installed and removed in a local Linux test tap |
-| `brew-mac` | Linux archive plus ecmo-desktop-macos-universal.zip with ECMO Desktop.app | Manifest fixture only. Require a signed and notarized app and Intel and Apple Silicon validation. |
+| `brew-mac` | Linux archive plus ecmo-desktop-macos-arm64.zip and ecmo-desktop-macos-x86_64.zip | Architecture-specific URLs and digests. Require signed and notarized apps before distribution. |
 | `scoop` | ecmo-desktop-windows-x86_64.zip containing ecmo-desktop/ecmo-desktop.exe | Manifest fixture only. Require a signed native launcher and Windows validation. |
 
 Use the same version and directory arguments for the other generators. Scoop metadata belongs in `bucket/ecmo-desktop.json` in a [Scoop bucket](https://github.com/ScoopInstaller/Scoop/wiki/Buckets). Review the [manifest format](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests) before publishing. Never ship test fixtures. Exercise install, upgrade, uninstall and retained user data on each platform. The current Linux shell launcher, fixed Git search path and POSIX permissions need native equivalents, especially Windows ACL checks. Valid metadata cannot establish runtime compatibility.
