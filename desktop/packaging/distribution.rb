@@ -21,42 +21,22 @@ module Distribution
       @local = local
     end
 
-    def cask(mac: false)
-      linux = artifact(LINUX, 'ecmo-libui/ecmo')
-      platform = if mac
-                   apple = artifact(MAC, 'ECMO Desktop.app/Contents/Info.plist')
-                   <<~OS
-                     on_linux do
-                       depends_on arch: :x86_64
-                       sha256 "#{linux[:hash]}"
-                       url "#{linux[:url]}"
-                       binary "ecmo-libui/ecmo", target: "ecmo-desktop"
-                     end
+    def linux_cask
+      cask("depends_on :linux\n#{linux_install}")
+    end
 
-                     on_macos do
-                       sha256 "#{apple[:hash]}"
-                       url "#{apple[:url]}"
-                       app "ECMO Desktop.app"
-                     end
-                   OS
-                 else
-                   <<~OS
-                     sha256 "#{linux[:hash]}"
-                     url "#{linux[:url]}"
-                     depends_on :linux
-                     depends_on arch: :x86_64
-                     binary "ecmo-libui/ecmo", target: "ecmo-desktop"
-                   OS
-                 end
-      <<~CASK
-        cask "ecmo-desktop" do
-          version "#{@version}"
-          name "ECMO Desktop"
-          desc "Manage Ubuntu hosts over SSH with reviewed Itamae recipes"
-          homepage "#{HOMEPAGE}"
+    def portable_cask
+      apple = artifact(MAC, 'ECMO Desktop.app/Contents/Info.plist')
+      cask(<<~OS)
+        on_linux do
+        #{indent(linux_install)}end
 
-        #{platform.gsub(/^(.+)/, '  \1')}end
-      CASK
+        on_macos do
+          sha256 "#{apple[:hash]}"
+          url "#{apple[:url]}"
+          app "ECMO Desktop.app"
+        end
+      OS
     end
 
     def scoop
@@ -72,6 +52,32 @@ module Distribution
 
     private
 
+    def linux_install
+      linux = artifact(LINUX, 'ecmo-libui/ecmo')
+      <<~OS
+        sha256 "#{linux[:hash]}"
+        url "#{linux[:url]}"
+        depends_on arch: :x86_64
+        binary "ecmo-libui/ecmo", target: "ecmo-desktop"
+      OS
+    end
+
+    def indent(text)
+      text.gsub(/^(.+)/, '  \1')
+    end
+
+    def cask(platform)
+      <<~CASK
+        cask "ecmo-desktop" do
+          version "#{@version}"
+          name "ECMO Desktop"
+          desc "Manage Ubuntu hosts over SSH with reviewed Itamae recipes"
+          homepage "#{HOMEPAGE}"
+
+        #{indent(platform)}end
+      CASK
+    end
+
     def artifact(name, entry)
       path = File.join(@dir, name)
       raise ArgumentError, "Missing release archive #{name}" unless File.file?(path)
@@ -82,12 +88,13 @@ module Distribution
         raise ArgumentError, "#{name} must contain #{entry}"
       end
 
-      url = if @local
-              "file://#{URI::DEFAULT_PARSER.escape(path, %r{[^a-zA-Z0-9_./-]})}"
-            else
-              "#{HOMEPAGE}/releases/download/desktop-v#{@version}/#{name}"
-            end
-      { url: url, hash: Digest::SHA256.file(path).hexdigest }
+      { url: download_url(name, path), hash: Digest::SHA256.file(path).hexdigest }
+    end
+
+    def download_url(name, path)
+      return "#{HOMEPAGE}/releases/download/desktop-v#{@version}/#{name}" unless @local
+
+      "file://#{URI::DEFAULT_PARSER.escape(path, %r{[^a-zA-Z0-9_./-]})}"
     end
   end
 end
@@ -98,7 +105,8 @@ if $PROGRAM_NAME == __FILE__
   abort 'Usage: ruby packaging/distribution.rb brew|brew-mac|scoop VERSION DIST [--local]' unless ARGV.size == 3
   release = Distribution::Release.new(version, directory, local: local)
   case channel
-  when 'brew', 'brew-mac' then print release.cask(mac: channel == 'brew-mac')
+  when 'brew' then print release.linux_cask
+  when 'brew-mac' then print release.portable_cask
   when 'scoop' then puts release.scoop
   else abort 'Unknown distribution channel'
   end
