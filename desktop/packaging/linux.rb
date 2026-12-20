@@ -64,15 +64,13 @@ module Package
     mkdir_p ["#{dest}/gems", "#{dest}/specifications"]
     lock = 'packaging/libui.gemfile.lock'
     cp lock, dir
-    Bundler::LockfileParser.new(File.read(lock)).specs.each do |dependency|
-      copy_gem(dependency, dest)
-    end
+    # The lock contains several native variants. Only stage this runtime's resolution.
+    Bundler.load.specs.each { |spec| copy_gem(spec, dest) }
     Dir["#{dest}/**/*.so"].each { |lib| strip(lib) }
   end
 
-  def copy_gem(dependency, dest)
-    spec = Gem::Specification.find_by_name(dependency.name, dependency.version.to_s)
-    return if spec.default_gem?
+  def copy_gem(spec, dest)
+    return if spec.default_gem? || spec.name == 'bundler'
 
     cp spec.loaded_from, "#{dest}/specifications"
     base = "#{dest}/gems/#{spec.full_name}"

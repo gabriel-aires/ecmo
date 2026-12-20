@@ -1,0 +1,43 @@
+name: Desktop native checks
+on:
+  push:
+    branches: [main, 'codex/desktop-*']
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    env:
+      BUNDLE_GEMFILE: packaging/libui.gemfile
+      BUNDLE_PATH: build/runtime
+      BUNDLE_FROZEN: 'true'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.9'
+          bundler: '4.0.20'
+          working-directory: desktop
+      - run: bundle install --jobs 4 --retry 2
+      - name: Load native extensions and exercise SQLite
+        run: bundle exec ruby packaging/native_check.rb
+      - name: Check Git, starter repository and private state
+        if: runner.os != 'Windows'
+        run: bundle exec ruby start.rb --check
