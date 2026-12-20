@@ -24,7 +24,7 @@ jobs:
         shell: bash
     env:
       BUNDLE_GEMFILE: packaging/libui.gemfile
-      BUNDLE_PATH: build/runtime
+      BUNDLE_PATH: ../build/runtime
       BUNDLE_FROZEN: 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -57,7 +57,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           BUNDLE_GEMFILE: packaging/quality.gemfile
-          BUNDLE_PATH: build/quality
+          BUNDLE_PATH: ../build/quality
         run: |
           bundle install --jobs 4 --retry 2
           bundle exec rubocop --no-parallel
@@ -84,4 +84,9 @@ jobs:
           ditto -x -k dist/ecmo-desktop-macos-*.zip "$dest"
           app="$dest/ECMO Desktop.app/Contents"
           otool -L "$app/Resources/runtime/bin/ruby"
+          # Check Ruby's subprocess path after relocation, outside Bundler.
+          root="$app/Resources"
+          env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin GEM_HOME="$root/gems" GEM_PATH="$root/gems" \
+            "$root/runtime/bin/ruby" -rrbconfig -e 'puts RbConfig.ruby; exec RbConfig.ruby, ARGV.fetch(0)' \
+            "$root/engine/worker.rb" <<< '{"action":"self-check"}'
           env -i HOME="$HOME" TMPDIR="$TMPDIR" LIBUIDIR=/invalid RUBYOPT=-rmissing "$app/MacOS/ecmo" --check
