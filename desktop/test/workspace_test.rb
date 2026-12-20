@@ -52,8 +52,26 @@ class WorkspaceTest < Minitest::Test
     assert_empty Ecmo::Git.run(@path, 'status', '--porcelain')
     @workspace.select_host('maple')
     @workspace.add_host
-    assert File.file?(File.join(@path, 'hosts/maple/default.rb'))
+    assert_equal %w[backups.rb default.rb staging.rb], Dir.glob('*.rb', base: File.join(@path, 'hosts/maple')).sort
+    params = JSON.parse(File.read(File.join(@path, 'hosts/maple/node.json')))
+    assert_equal JSON.parse(@repo.parameters('cedar')).merge('host' => 'maple'), params
     assert_empty @workspace.recipes
+  end
+
+  def test_partial_starter_uses_only_the_minimal_host_even_with_uncommitted_files
+    template = File.join(@path, 'roles/identity/templates/identity.erb')
+    contents = File.read(template)
+    File.unlink(template)
+    commit
+    File.write(template, contents)
+    @workspace.open_repository(@path)
+    @workspace.select_host('maple')
+    @workspace.add_host
+    dir = File.join(@path, 'hosts/maple')
+    assert_equal %w[default.rb node.json], Dir.children(dir).sort
+    params = JSON.parse(File.read(File.join(dir, 'node.json')))
+    assert_empty params.fetch('roles')
+    assert_empty params.fetch('tasks')
   end
 
   def test_no_worktree_code_or_unreviewed_paths_are_loaded
