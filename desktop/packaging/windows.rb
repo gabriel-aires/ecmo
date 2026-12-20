@@ -25,8 +25,9 @@ module WindowsPackage
 
   def compile_launcher(dir)
     compiler = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    output = File.join(dir, 'ecmo-desktop.exe').tr('/', '\\')
     system compiler, '/nologo', '/target:winexe', '/platform:x64', '/optimize+',
-           "/out:#{dir}/ecmo-desktop.exe", 'packaging/Launcher.cs', exception: true
+           "/out:#{output}", 'packaging\\Launcher.cs', exception: true
   end
 end
 
