@@ -37,6 +37,8 @@ Run the extracted launcher on a machine without a development Ruby installation.
 
 ## Generate release metadata
 
+Follow the [release signing guide](signing.md) to authenticate archives before inspection and sign the resulting manifests. The signature binds the selected version and filename.
+
 These examples use a placeholder version. The generator reads the actual archives, checks for expected entries and calculates SHA-256. It does not upload anything, authenticate a publisher or verify a platform signature. Use a clean release folder. Review, sign and verify the release artifacts separately before publishing.
 
 ```sh
