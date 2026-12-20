@@ -133,6 +133,16 @@ class ConvergeTest < Minitest::Test
     assert_equal [['file', 'logs/report'], ['file', '']], handler.details
   end
 
+  def test_disconnected_cleanup_reports_only_the_generated_path
+    def @remote.run_command(command)
+      raise Net::SSH::Disconnect, 'private details' if command.first == 'rm'
+    end
+    dir = '/tmp/ecmo.example'
+    error = assert_raises(Ecmo::Problem) { Ecmo::RecipeRunner.clean_up(@remote, dir) }
+    assert_includes error.message, dir
+    refute_includes error.message, 'private details'
+  end
+
   def test_worker_boundaries
     assert_equal 'Unknown action.', Ecmo::Client.new.request(action: 'unknown')[:error]
     assert_match(/SSH alias/, Ecmo::Worker.call(action: 'inspect', host: '-F')[:error])

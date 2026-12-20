@@ -29,6 +29,9 @@ class ConnectionTest < Minitest::Test
     errors = {
       Net::SSH::AuthenticationFailed => 'Key refused',
       Net::SSH::HostKeyUnknown => 'Host key missing',
+      Net::SSH::Disconnect => 'disconnected',
+      Net::SSH::ConnectionTimeout => 'timed out',
+      Net::SSH::Timeout => 'timed out',
       Timeout::Error => 'timed out',
       RuntimeError => 'Request failed'
     }

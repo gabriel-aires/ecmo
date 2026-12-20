@@ -28,9 +28,14 @@ module Ecmo
     end
 
     def self.clean_up(remote, dir)
-      return if remote.run_command(['rm', '-rf', '--', dir]).success?
+      result = begin
+        remote.run_command(['rm', '-rf', '--', dir])
+      rescue StandardError, SystemExit
+        raise Problem, "Connection interrupted. Check host state and inspect #{dir} for leftover files."
+      end
+      return if result.success?
 
-      raise Problem, 'Scratch cleanup failed. Check private /tmp/ecmo.* directories before retrying.'
+      raise Problem, "Scratch cleanup failed. Inspect #{dir} before retrying."
     end
   end
 end
