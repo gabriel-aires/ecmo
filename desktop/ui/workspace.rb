@@ -22,7 +22,8 @@ module Ecmo
       @host = ''
       @aliases = aliases
       select_host(host.empty? ? saved[:host].to_s : host)
-      open_repository(saved[:path]) if saved[:path]
+      path = saved[:path]
+      open_repository(path) if path
     rescue Problem => e
       @message = e.message
     end
@@ -74,8 +75,14 @@ module Ecmo
       select_host(host)
     end
 
+    def repository_open?
+      !repository.nil?
+    end
+
     def trusted?
-      !repository.nil? && @store.trusted?(repository)
+      return false unless repository_open?
+
+      @store.trusted?(repository)
     end
 
     def trust
@@ -104,6 +111,10 @@ module Ecmo
       repository ? repository.recipes(host) : []
     end
 
+    def entry_path
+      "hosts/#{host}/#{recipe}" if recipe
+    end
+
     def select_host(name)
       return if busy
 
@@ -122,17 +133,21 @@ module Ecmo
       @message = 'Recipe selected. Preview changes before applying.'
     end
 
+    # A render can share one trust read. Starting an action always checks again.
+    def available_actions(trusted: trusted?)
+      return [] if busy
+
+      actions = []
+      actions << :inspect if HOST_NAME.match?(host)
+      return actions unless recipe && identity && trusted
+
+      actions << :preview
+      actions << :apply if @plan
+      actions
+    end
+
     def enabled?(action)
-      return false if busy
-
-      return HOST_NAME.match?(host) if action == :inspect
-      return false unless ready_for_recipe?
-
-      case action
-      when :preview then true
-      when :apply then !@plan.nil?
-      else false
-      end
+      available_actions.include?(action)
     end
 
     def start(action)
@@ -157,14 +172,7 @@ module Ecmo
       action = busy
       @busy = nil
       reset
-      if result[:error]
-        @message = result[:error]
-      else
-        @identity, @health, @changes = result.values_at(:identity, :health, :changes)
-        @details = result[:details]
-        @plan = result[:plan] if action == :preview
-        @message = outcome(action)
-      end
+      @message = result[:error] || accept_result(action, result)
       record(action)
       true
     end
@@ -179,8 +187,10 @@ module Ecmo
 
     private
 
-    def ready_for_recipe?
-      trusted? && recipe && identity
+    def accept_result(action, result)
+      @identity, @health, @changes, @details = result.values_at(:identity, :health, :changes, :details)
+      @plan = result[:plan] if action == :preview
+      outcome(action)
     end
 
     def guidance
@@ -197,7 +207,8 @@ module Ecmo
 
     def load_repository(repo)
       @repository = repo
-      select_host(repo.hosts.include?(host) ? host : repo.hosts.first)
+      names = repo.hosts
+      select_host(names.include?(host) ? host : names.first)
       @store.remember(repo.path, host)
     end
 

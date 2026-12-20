@@ -38,28 +38,30 @@ module Ecmo
     def consent_controls
       @consent = checkbox('I trust this commit to run Ruby on my computer and commands on the host.') {
         stretchy false
-        on_toggled { @trust.enabled = @consent.checked? && @consent.enabled? }
+        on_toggled { @trust.enabled = consented? }
       }
       @trust = button('Trust this commit') {
         stretchy false
-        on_clicked { yield if @consent.checked? && @consent.enabled? }
+        on_clicked { yield if consented? }
       }
     end
 
-    def refresh(workspace)
-      repo = workspace.repository
-      selected = "hosts/#{workspace.host}/#{workspace.recipe}"
-      select_file(repo, selected)
+    def refresh(workspace, trusted:)
+      select_file(workspace.repository, workspace.entry_path)
       @consent.checked = false
-      @consent.enabled = !repo.nil? && !workspace.trusted? && !workspace.busy
+      @consent.enabled = !trusted && !workspace.busy && workspace.repository_open?
       @trust.enabled = false
-      @trust.text = workspace.trusted? ? 'Commit trusted' : 'Trust this commit'
+      @trust.text = trusted ? 'Commit trusted' : 'Trust this commit'
     end
 
     private
 
+    def consented?
+      @consent.checked? && @consent.enabled?
+    end
+
     def select_file(repo, selected)
-      return unless @repo != repo || @selected != selected
+      return if @paths && @repo == repo && @selected == selected
 
       @updating = true
       @repo = repo
@@ -72,7 +74,8 @@ module Ecmo
     end
 
     def display
-      path = @paths&.fetch(@files.selected, nil) if @files.selected >= 0
+      index = @files.selected
+      path = @paths&.fetch(index, nil) if index >= 0
       source = path ? @repo.files.fetch(path) : 'Open or create a repository to review its committed files.'
       @plain.text = source
       # Bound lexer and layout work. Plain text always holds the full blob.

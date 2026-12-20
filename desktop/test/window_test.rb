@@ -14,44 +14,16 @@ class WindowTest < Minitest::Test
       previous = ENV.fetch('ECMO_SSH_CONFIG', nil)
       ENV['ECMO_SSH_CONFIG'] = File.join(dir, 'ssh')
       store = Ecmo::Store.new(File.join(dir, 'data'))
-      client = Object.new
-      def client.request(payload)
-        { identity: { target: payload.fetch(:host) }, health: {} }
-      end
-      @workspace = Ecmo::Workspace.new('cedar', store: store, client: client)
+      count_trust_reads(store)
+      @workspace = Ecmo::Workspace.new('cedar', store: store, client: inspection_client)
       path = File.join(dir, 'infra')
       Dir.mkdir(path)
       @workspace.create(path, 'cedar,birch')
-      @window = Ecmo::Window.new(@workspace)
-      Glimmer::LibUI.timer(0.3) do
-        ::LibUI.quit
-        false
-      end
-      @window.launch
-      @window.perform(:inspect)
-      Timeout.timeout(3) { Thread.pass until @workspace.poll }
-      @window.render
-      assert_equal 'cedar', @workspace.target
-      assert_equal 'cedar', control(:entry).text
-      assert_equal 'default.rb', control(:recipe).selected_item
-      assert_equal 2, control(:list).cell_rows.size
-      refute control(:buttons)[:preview].enabled?
-      assert control(:source).instance_variable_get(:@plain).text.include?('include_recipe')
-      def @window.open_folder
-        @workspace.repository.path
-      end
-      @window.open_repository
-      assert_equal path, @workspace.repository.path
-      @window.reload_repository
-      @workspace.trust
-      @window.render
+      launch_and_inspect
+      check_render_trust(store)
+      check_repository_controls(path)
       edit_parameters
-      @workspace.select_host('birch')
-      @window.render
-      assert_equal 'birch', control(:entry).text
-      @workspace.close_repository
-      @window.render
-      refute control(:reload).enabled?
+      check_switch_and_close
     ensure
       ENV['ECMO_SSH_CONFIG'] = previous
       @workspace&.close
@@ -59,6 +31,80 @@ class WindowTest < Minitest::Test
   end
 
   private
+
+  def inspection_client
+    client = Object.new
+    def client.request(payload)
+      { identity: { target: payload.fetch(:host) }, health: {} }
+    end
+    client
+  end
+
+  def count_trust_reads(store)
+    def store.trusted?(repository)
+      @trust_reads = trust_reads + 1
+      super
+    end
+
+    def store.trust_reads
+      @trust_reads || 0
+    end
+  end
+
+  def launch_and_inspect
+    @window = Ecmo::Window.new(@workspace)
+    Glimmer::LibUI.timer(0.3) do
+      ::LibUI.quit
+      false
+    end
+    @window.launch
+    @window.perform(:inspect)
+    Timeout.timeout(3) { Thread.pass until @workspace.poll }
+  end
+
+  def check_repository_controls(path)
+    assert_equal 'cedar', @workspace.target
+    assert_equal 'cedar', control(:entry).text
+    assert_equal 'default.rb', control(:recipe).selected_item
+    assert_equal 2, control(:list).cell_rows.size
+    refute control(:buttons)[:preview].enabled?
+    assert control(:source).instance_variable_get(:@plain).text.include?('include_recipe')
+    def @window.open_folder
+      @workspace.repository.path
+    end
+    @window.open_repository
+    assert_equal path, @workspace.repository.path
+    @window.reload_repository
+    @workspace.trust
+    @window.render
+  end
+
+  def check_switch_and_close
+    @workspace.select_host('birch')
+    @window.render
+    assert_equal 'birch', control(:entry).text
+    @workspace.close_repository
+    @window.render
+    refute control(:reload).enabled?
+    refute control(:add).enabled?
+    refute control(:revoke).enabled?
+    refute control(:source).instance_variable_get(:@consent).enabled?
+    refute control(:editor).instance_variable_get(:@params).enabled?
+  end
+
+  def check_render_trust(store)
+    @workspace.trust
+    reads = store.trust_reads
+    @window.render
+    assert_equal reads + 1, store.trust_reads
+    assert control(:buttons)[:preview].enabled?
+    refute control(:commands)[:apply].enabled?
+    store.revoke(@workspace.repository.path)
+    assert_nil @workspace.start(:preview)
+    @window.render
+    refute control(:commands)[:preview].enabled?
+    assert control(:source).instance_variable_get(:@consent).enabled?
+  end
 
   def edit_parameters
     editor = control(:editor)
