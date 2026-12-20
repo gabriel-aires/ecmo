@@ -25,7 +25,7 @@ Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed
 
 ## Quality checks
 
-The [review commands](../packaging/README.md) passed **68 tests and 502 assertions** with no skips on Zorin. SimpleCov reported 1,112 of 1,176 executable lines (94.55%) and 306 of 374 branches (81.81%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
+The [review commands](../packaging/README.md) passed **70 tests and 521 assertions** with no skips on Zorin. SimpleCov reported 1,112 of 1,176 executable lines (94.55%) and 306 of 374 branches (81.81%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 
 RuboCop 1.93.0 inspected 54 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
 
