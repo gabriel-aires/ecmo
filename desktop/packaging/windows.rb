@@ -18,6 +18,7 @@ module WindowsPackage
     stage_application(dir)
     runtime = stage_ruby(dir)
     stage_installer(runtime)
+    stage_extension_libraries(runtime)
     compile_launcher(dir)
   end
 
@@ -31,10 +32,16 @@ module WindowsPackage
     lib = RbConfig::CONFIG.fetch('rubylibprefix')
     version = RbConfig::CONFIG.fetch('ruby_version')
     cp_r "#{lib}/site_ruby/#{version}/ruby_installer", "#{runtime}/lib/ruby/#{version}"
-    # Rebuilt Fiddle and OpenSSL gems link the DLLs shipped with RubyInstaller.
-    cp Dir["#{lib}/gems/#{version}/extensions/*/*/fiddle-*/libffi-8.dll"].fetch(0), "#{runtime}/bin"
-    arch = RbConfig::CONFIG.fetch('arch')
-    cp Dir["#{lib}/#{version}/#{arch}/{libcrypto-*,libssl-*,libwinpthread-*}.dll"], "#{runtime}/bin"
+  end
+
+  # Native gems are compiled against the UCRT toolchain. Use the libraries
+  # that loaded successfully in this process, including transitive imports.
+  def stage_extension_libraries(runtime)
+    require_relative 'native_check'
+    powershell = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+    script = File.expand_path('windows_libraries.ps1', __dir__)
+    system powershell, '-NoProfile', '-NonInteractive', '-File', script, Process.pid.to_s,
+           File.expand_path("#{runtime}/bin"), File.dirname(RbConfig.ruby), exception: true
   end
 
   def compile_launcher(dir)
