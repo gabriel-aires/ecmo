@@ -90,7 +90,7 @@ module Ecmo
         @entry = entry {
           text @workspace.host
           on_changed do
-            change { @workspace.select_host(@entry.text) } unless @rendering || @workspace.busy
+            change { @workspace.select_host(@entry.text) } if !@rendering && @editor.switchable?
           end
         }
         action_button(:inspect)

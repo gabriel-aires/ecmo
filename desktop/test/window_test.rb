@@ -67,9 +67,34 @@ class WindowTest < Minitest::Test
     @window.update_actions
     refute editor.switchable?
     assert editor.instance_variable_get(:@save).enabled?
-    @window.change { @workspace.save_parameters(field.text) }
+    check_external_change(editor, field)
+    @window.change { editor.save }
     refute editor.ready?
     assert editor.switchable?
+    refute field.enabled?
+    repo = @workspace.repository
+    File.write(File.join(repo.path, 'hosts/cedar/node.json'), repo.parameters('cedar'))
+    @window.render
+    assert editor.ready?
+    assert_equal @workspace.repository.parameters('cedar'), field.text
+  end
+
+  def check_external_change(editor, field)
+    path = File.join(@workspace.repository.path, 'hosts/cedar/node.json')
+    committed = File.read(path)
+    File.write(path, '{}')
+    @window.render
+    refute editor.switchable?
+    refute editor.instance_variable_get(:@save).enabled?
+    assert editor.instance_variable_get(:@restore).enabled?
+    assert_match(/Copy your edits/, editor.status)
+    assert_raises(Ecmo::Problem) { editor.save }
+    assert_equal '{}', File.read(path)
+    File.write(path, committed)
+    @window.render
+    refute editor.switchable?
+    assert_includes field.text, 'Edge'
+    assert editor.instance_variable_get(:@save).enabled?
   end
 
   def control(name)
