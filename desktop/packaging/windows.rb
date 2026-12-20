@@ -41,7 +41,7 @@ module WindowsPackage
     powershell = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
     script = File.expand_path('windows_libraries.ps1', __dir__)
     system powershell, '-NoProfile', '-NonInteractive', '-File', script, Process.pid.to_s,
-           File.expand_path("#{runtime}/bin"), exception: true
+           File.expand_path("#{runtime}/bin"), File.dirname(RbConfig.ruby), exception: true
   end
 
   def compile_launcher(dir)
