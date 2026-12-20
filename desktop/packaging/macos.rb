@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'stage'
+require_relative 'macos_libraries'
 
 # Build one architecture at a time on a native runner.
 module MacPackage
@@ -22,6 +23,7 @@ module MacPackage
     write_plist(version)
     stage_application(RESOURCES)
     stage_ruby(RESOURCES)
+    MacLibraries.new(RESOURCES).relocate
     install 'packaging/macos.sh', "#{CONTENTS}/MacOS/ecmo", mode: 0o755
     system 'plutil', '-lint', "#{CONTENTS}/Info.plist", exception: true
     system 'ditto', '-c', '-k', '--keepParent', APP,
