@@ -95,6 +95,7 @@ Keep a dedicated complete clone with a regular .git directory. Use simple filena
 - The worker reads committed Git blobs into a private temporary tree. Apply rechecks the approved snapshot, destination and SSH key, then repeats the dry run and compares Itamae events. If the plan differs, inspect and preview again. These checks cannot make arbitrary code deterministic or eliminate concurrent filesystem changes. There is no automatic rollback.
 - The worker creates temporary remote scratch space beneath a private directory and attempts cleanup on exit. After interruption, verify ownership and that no jobs are active before removing leftover scratch directories.
 - **Activity** shows up to 100 outcomes per repository and host. Sequel stores this history, pins, workspace and commit approvals in `~/.local/share/ecmo/desktop.sqlite3`. Override the directory with `ECMO_DATA_DIR` (owned by you, mode 0700). Plans, credentials, source and raw recipe logs are excluded. Treat the database as trusted local state. A fresh data directory requires fresh approvals.
+- Keep the database and its SQLite recovery files private (0600) and free of links. If ECMO refuses them, close every instance and inspect ownership and backups. If you cannot establish their integrity, use a new private directory and review each checkout again. Changing permissions alone cannot restore trust.
 
 ## Build and test
 
