@@ -24,7 +24,7 @@ flowchart LR
 - [start.rb](../start.rb) assembles the window and workspace. `--check` exercises a temporary database and generated repository without a display.
 - [Window](../ui/libui.rb) renders the current selection, results and enabled actions. [Controls](../ui/controls.rb) binds menus and toolbar buttons to the same handlers. [HostInfo](../ui/host_info.rb) lists literal aliases and formats health. These modules have no independent lifecycle.
 - [ParameterEditor](../ui/parameter_editor.rb) tracks committed text, unsaved input and a local draft. [SourceView](../ui/source_view.rb) renders committed text with a bounded Rouge preview. The source tab remains read-only.
-- [Workspace](../ui/workspace.rb) decides which action may start. It resets the inspected identity on host changes and consumes a plan when a run starts. Tests can supply a recording client. [Client](../engine/client.rb) sends JSON to a new Ruby process. It does not build shell commands from form fields.
+- [Workspace](../ui/workspace.rb) decides which action may start. It resets the inspected identity on host changes and consumes a plan when a run starts. Tests can supply a recording client. [Client](../engine/client.rb) sends JSON to a new Ruby process. It bounds the pipe exchange and child exit to 150 seconds. [Activity](../ui/activity.rb) manages the provisional Apply entry and final history summary.
 - [Worker](../engine/worker.rb) maps expected errors to operator guidance. [Problem](../engine/problem.rb) marks messages that we intend to display and retain. Never include arbitrary exceptions, commands, template bodies or credentials in one.
 - [Store](../engine/store.rb) owns the schema, Sequel queries and per-host retention. The UI writes the approval. The worker reopens the same local database to check it. The workstation account controls both. A separate local process cannot establish an independent authorization boundary.
 
@@ -57,25 +57,27 @@ sequenceDiagram
   W->>H: Verify target and dry-run
   W-->>UI: Resource summary and plan digest
   Operator->>UI: Apply
+  UI->>G: Record unconfirmed Apply before dispatch
   UI->>W: Same request plus plan digest
   W->>G: Recheck snapshot and approval
   W->>H: Reconnect and repeat dry run
   alt Changed target, inputs or plan
     W-->>UI: Refuse and invalidate
   else Same nonempty plan
-    W->>H: Run recipe and resource verifications
+    W->>G: Recheck trust and drafts, build a fresh snapshot
+    W->>H: Run recipe only if checks pass
     W-->>UI: Outcome
   end
-  UI->>G: Save bounded local summary
+  UI->>G: Complete the original activity row on reply
 ```
 
 Each request creates a new worker. The diagram condenses them into one lane. The worker aborts at the **first** failed check. A target mismatch stops the dry run. A plan mismatch stops application. Both leave the operator responsible for checking real host state.
 
 1. [Converge.call](../engine/converge.rb) dispatches inspection or reopens a trusted checkout. [Repository](../engine/repository.rb) uses [Git](../engine/git.rb) to read regular blobs, checks the requested host entry and materializes a private temporary copy. It never checks out or loads dirty Ruby files.
-2. [Connection](../engine/connection.rb) uses Net::SSH's strict verifier and exposes the verified fingerprint. A non-root SSH session supplies the Specinfra backend. [Health](../engine/health.rb) uses one fixed Ubuntu probe per request.
+2. [Connection](../engine/connection.rb) uses Net::SSH's strict verifier and exposes the verified fingerprint. The [SSH adapter](../engine/ssh_backend.rb) reuses the session for direct uploads and checks raw command exit status. [Health](../engine/health.rb) uses one fixed Ubuntu probe per request.
 3. [RecipeRunner](../engine/recipe_runner.rb) supplies that same backend to Itamae. It creates a private parent around the remote scratch directory and attempts cleanup on every normal exit or exception.
 4. [ChangeSet](../engine/change_set.rb) collects Itamae events. Paths for simple files and directories can appear in the window. Commands and content stay out of the activity history. The event digest includes state changes and excludes transient Ruby callback addresses.
-5. The worker returns an outcome. A background thread queues it. The window timer calls `Workspace#poll` on the UI thread, which updates the display and records history. If the connection dies after a change, the result can be uncertain. Reinspect and preview.
+5. The worker returns an outcome. A background thread queues it. The window timer calls `Workspace#poll` on the UI thread, which updates the display and records history. If the connection dies after a change, the result can be uncertain. Follow the [interrupted run checklist](recovery.md).
 
 ## 3. Change the right thing
 
