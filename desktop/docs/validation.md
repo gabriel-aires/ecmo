@@ -15,13 +15,25 @@ The Zorin Linux workstation ran the packaged CRuby 4.0.9 runtime against two dis
 | Native UI | Under Xvfb, a real GTK window rendered multiple aliases and committed source. The test used a fake inspection client. Unsaved input blocked switching and the saved draft disabled recipe execution. |
 | Local distribution | A Linux Homebrew test tap installed the bundle by SHA-256. The linked command passed `--check` and uninstalled. Windows and macOS tests cover manifest structure using fixtures. |
 
+## Release rehearsal
+
+The [native workflow at 303ccc6](https://github.com/gabriel-aires/ecmo/actions/runs/50643805299) exercises Ubuntu x86-64, macOS on Intel and Apple Silicon, and Windows x64. It extracts archives into paths with spaces and starts the worker without contacting a server. It also checks that Windows rejects a shared approval directory. Only the Linux desktop has completed the two-host SSH journey.
+
+**Lesson from relocation.** A successful start left a failure hidden on both Macs. Launching the child through Ruby's configured path loaded an incompatible Ruby library. The [client](../engine/client.rb) now selects the adjacent interpreter in a package. Keep the worker round trip in `--check` even when all libraries load in the parent.
+
+Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed the actual tarball, generated and signed its Homebrew cask, then verified both. The extracted launcher passed `--check` with invalid inherited Ruby and LibUI settings. [Negative tests](../test/signature_test.rb) cover a different key, identity, version, filename and modified content. No production key was used.
+
 ## Quality checks
 
-The [review commands](../packaging/README.md) passed **48 tests and 368 assertions** with no skips. SimpleCov reported 970 of 1,029 executable lines (94.26%) and 256 of 314 branches (81.52%) across the engine, UI and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
+The [review commands](../packaging/README.md) passed **56 tests and 426 assertions** with no skips on Zorin. SimpleCov reported 1,052 of 1,115 executable lines (94.34%) and 284 of 353 branches (80.45%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 
-RuboCop 1.93.0 inspected 41 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
+RuboCop 1.93.0 inspected 48 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
 
-## How to read the Reek results
+Reek reports 165 advisories after the packaging and private storage changes (41 engine, 103 UI, 21 packaging). Of the 19 additional findings, 12 are in packaging and seven in the engine. The counts below describe the earlier cleanup only.
+
+Keep the ordered build steps visible in each platform builder. The shared work already lives in [Stage](../packaging/stage.rb). The main maintenance pressure is now in [Store](../engine/store.rb), which combines database access with filesystem checks. If the storage rules grow, extract those checks as one unit with the corresponding permission tests. The existing checks intentionally consult the same file metadata several times.
+
+## Earlier Reek review
 
 Run `bundle exec reek engine ui packaging/*.rb` in the review environment. Reek 6.6.0 returned **146 advisories** at `d22dab1`, down from 181 at `df17cfc`. The scan includes the new Git reader. No detector settings or exclusions changed.
 
@@ -44,4 +56,4 @@ The main design risk still lies in [Workspace](../ui/workspace.rb). A second con
 
 ## Release limits
 
-This is a Linux evaluation build. Before a wider release, review third-party licenses and dependencies, sign the release and check the installation on a fresh desktop. Exercise disconnects during a write, interrupted scratch cleanup and a shared checkout edited concurrently. Obtain independent review of local Ruby trust, SSH handling and history redaction. There is no unattended repair, hardened Ruby sandbox or rollback guarantee. No test here establishes production readiness or commercial demand.
+Before distribution, review bundled libraries and their license obligations, enroll a publisher key independently, complete platform signing and run the [clean desktop checks](../packaging/native.md#acceptance-on-every-platform) including upgrades and uninstall. Exercise disconnects during a write, interrupted scratch cleanup and a shared checkout edited concurrently. Obtain independent review of local Ruby trust, SSH handling and history redaction. There is no unattended repair, hardened Ruby sandbox or rollback guarantee. No test here establishes production readiness or commercial demand.

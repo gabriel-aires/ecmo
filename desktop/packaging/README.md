@@ -1,10 +1,10 @@
 # Desktop delivery
 
-Run commands from `desktop/`. The Linux bundle is a local evaluation build. There is no public tap, bucket, signed release or supported Windows or macOS build yet.
+Run commands from `desktop/`. Use the [native build guide](native.md) for Linux, macOS and Windows and the [signing procedure](signing.md) before distributing a package. These are evaluation builds. There is no public tap, bucket or signed release.
 
 ## Run the review checks
 
-Use Ruby 4.0.9 and Bundler 4.0.20 with Git, GTK 3, Xvfb, xauth, tar, zip and unzip. Native gems need a C toolchain with OpenSSL and libffi headers. Quality dependencies live in their own lockfile and stay out of the end-user bundle.
+Use Ruby 4.0.9 and Bundler 4.0.20 with Git, OpenSSH supporting `ssh-keygen -Y`, GTK 3, Xvfb, xauth, tar, zip and unzip. Native gems need a C toolchain with OpenSSL and libffi headers. Quality dependencies live in their own lockfile and stay out of the end-user bundle.
 
 ```sh
 export BUNDLE_GEMFILE="$PWD/packaging/quality.gemfile"
@@ -15,7 +15,7 @@ xvfb-run -a bundle exec ruby test/suite.rb
 bundle exec reek engine ui packaging/*.rb
 ```
 
-SimpleCov reports line and branch coverage in `build/coverage/index.html`. The suite requires 94% lines and 80% branches for the engine, UI and manifest generator. The entry script, packaging operations, subprocess internals and example executions need separate integration checks. Run the suite on an isolated display. It creates and closes a native window. Running individual tests directly is useful for faster feedback.
+SimpleCov reports line and branch coverage in `build/coverage/index.html`. The suite requires 94% lines and 80% branches for the engine, UI, signature helper and manifest generator. The entry script, packaging operations, subprocess internals and example executions need separate integration checks. Run the suite on an isolated display. It creates and closes a native window. Running individual tests directly is useful for faster feedback.
 
 RuboCop checks Ruby and Gemfiles, excluding generated files. The configuration preserves Glimmer block binding, distinguishes callbacks from predicates and lets tests express a complete scenario. Reek is advisory and returns a nonzero exit when it finds design concerns. Review findings, especially changes in control flow and repeated calls. Avoid making an object for every widget solely to lower a count.
 
@@ -33,7 +33,7 @@ bundle exec ruby packaging/linux.rb
 ./build/ecmo-libui/ecmo --check
 ```
 
-Run the extracted launcher on a machine without a development Ruby installation. Check Git is available at /usr/bin or /bin and that GTK 3 and a compatible glibc are installed. Use the main guide's disposable SSH exercise. Check that a moved installation, a symlink to the launcher and paths containing spaces all work. The headless check exercises Git, starter files and SQLite. It does not connect to SSH or launch GTK.
+Run the extracted launcher on a machine without a development Ruby installation. Check Git is installed at `/usr/bin/git` and that GTK 3 and a compatible glibc are installed. Use the main guide's disposable SSH exercise. Check that a moved installation, a symlink to the launcher and paths containing spaces all work. The headless check exercises worker messaging, Git, starter files and SQLite. It does not connect to SSH or launch GTK.
 
 ## Generate release metadata
 
@@ -55,6 +55,6 @@ For a private local exercise, put the first output into `Casks/ecmo-desktop.rb` 
 | --- | --- | --- |
 | `brew` | ecmo-libui-linux-x86_64.tar.gz | Installed and removed in a local Linux test tap |
 | `brew-mac` | Linux archive plus ecmo-desktop-macos-arm64.zip and ecmo-desktop-macos-x86_64.zip | Architecture-specific URLs and digests. Require signed and notarized apps before distribution. |
-| `scoop` | ecmo-desktop-windows-x86_64.zip containing ecmo-desktop/ecmo-desktop.exe | Manifest fixture only. Require a signed native launcher and Windows validation. |
+| `scoop` | ecmo-desktop-windows-x86_64.zip containing ecmo-desktop/ecmo-desktop.exe | Install Git for Windows under Program Files separately. Require a signed launcher and a clean Scoop install test. |
 
-Use the same version and directory arguments for the other generators. Scoop metadata belongs in `bucket/ecmo-desktop.json` in a [Scoop bucket](https://github.com/ScoopInstaller/Scoop/wiki/Buckets). Review the [manifest format](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests) before publishing. Never ship test fixtures. Exercise install, upgrade, uninstall and retained user data on each platform. The current Linux shell launcher, fixed Git search path and POSIX permissions need native equivalents, especially Windows ACL checks. Valid metadata cannot establish runtime compatibility.
+Use the same version and directory arguments for the other generators. Scoop metadata belongs in `bucket/ecmo-desktop.json` in a [Scoop bucket](https://github.com/ScoopInstaller/Scoop/wiki/Buckets). Review the [manifest format](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests) before publishing. Never ship test fixtures. Exercise install, upgrade, uninstall and retained user data on each platform. Valid metadata cannot establish runtime compatibility.
