@@ -2,7 +2,9 @@
 
 Manage Ubuntu hosts one at a time from a native Ruby and Glimmer LibUI workstation app. Review a Git commit, inspect a machine over SSH, preview an Itamae recipe and apply it. There is no web service, remote agent or scheduled job. Nothing runs while the app is closed.
 
-**Evaluation build** for x86-64 Linux with GTK 3, a graphical display and Git. Tested on Zorin with disposable Ubuntu 24.04 targets. Start with a dedicated unprivileged test account. The desktop app lives separately from the server project. The shipping client uses only LibUI.
+**Evaluation builds.** The tested SSH journey uses a Zorin Linux x86-64 desktop with GTK 3 and two disposable Ubuntu 24.04 servers. Use dedicated unprivileged accounts. The [native build guide](packaging/native.md) also covers macOS on Apple Silicon and Intel and Windows x64. Those packages still need interactive testing. There is no signed public release yet.
+
+Install Git at `/usr/bin/git` on Linux or macOS, or `C:\Program Files\Git\cmd\git.exe` on Windows. Windows also needs Windows PowerShell 5.1 with permission to run the private storage check. Keep your system execution policy in place.
 
 ![Host inventory and live health](screenshots/libui.png)
 
@@ -21,7 +23,7 @@ Manage Ubuntu hosts one at a time from a native Ruby and Glimmer LibUI workstati
    ```
 
 2. Confirm the host fingerprint independently through your VPS console before accepting it with `ssh cedar`. Unknown and changed keys stop the connection. Set `ECMO_SSH_CONFIG` to use another trusted profile. The sidebar lists literal aliases from the main file. Use **Host → Pin or unpin alias** for favorites.
-3. Run `./build/ecmo-libui/ecmo cedar` after a build. For a locally built archive and its adjacent checksum, extract into a fresh directory. The archive is unsigned. The checksum only detects corruption.
+3. On Linux run `./build/ecmo-libui/ecmo cedar` after a build. To try your own Linux archive, use the commands below in a fresh directory. The checksum only detects corruption. For downloads, [verify the publisher signature](packaging/signing.md) before extraction. On macOS open **ECMO Desktop.app** and on Windows open **ecmo-desktop.exe**, then select the alias in the sidebar.
 
    ```sh
    sha256sum -c ecmo-libui-linux-x86_64.tar.gz.sha256
@@ -96,7 +98,8 @@ Use the same spelling and case for every path component. ECMO rejects ambiguous 
 - **Preview runs executable code on your workstation.** Ruby, templates and remote guards can have side effects. Only use code you would run directly. The separate worker isolates dependencies and output. It has your workstation privileges. Use trusted SSH accounts and workstations.
 - The worker reads committed Git blobs into a private temporary tree. Apply rechecks the approved snapshot, destination and SSH key, then repeats the dry run and compares Itamae events. If the plan differs, inspect and preview again. These checks cannot make arbitrary code deterministic or eliminate concurrent filesystem changes. There is no automatic rollback.
 - The worker creates temporary remote scratch space beneath a private directory and attempts cleanup on exit. After interruption, verify ownership and that no jobs are active before removing leftover scratch directories.
-- **Activity** shows up to 100 outcomes per repository and host. Sequel stores this history, pins, workspace and commit approvals in `~/.local/share/ecmo/desktop.sqlite3`. Override the directory with `ECMO_DATA_DIR` (owned by you, mode 0700). Plans, credentials, source and raw recipe logs are excluded. Treat the database as trusted local state. A fresh data directory requires fresh approvals.
+- **Activity** shows up to 100 outcomes per repository and host. Sequel stores history, pins, workspace and commit approvals in `desktop.sqlite3`. Plans, credentials, source and raw recipe logs are excluded. A fresh data directory requires fresh approvals.
+- **Private storage** defaults to `~/.local/share/ecmo` on Linux and macOS and `%LOCALAPPDATA%\ECMO` on Windows. Override it with `ECMO_DATA_DIR` only in a trusted local directory. On Unix use your own directory (0700) and files (0600). On Windows keep access restricted to your user, SYSTEM and Administrators. If the storage check fails, investigate ownership, permissions and links before trusting any existing approval.
 - Keep the database and its SQLite recovery files private (0600) and free of links. If ECMO refuses them, close every instance and inspect ownership and backups. If you cannot establish their integrity, use a new private directory and review each checkout again. Changing permissions alone cannot restore trust.
 
 ## Build and test
