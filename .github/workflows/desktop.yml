@@ -24,7 +24,7 @@ jobs:
         shell: bash
     env:
       BUNDLE_GEMFILE: packaging/libui.gemfile
-      BUNDLE_PATH: build/runtime
+      BUNDLE_PATH: ../build/runtime
       BUNDLE_FROZEN: 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -57,7 +57,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           BUNDLE_GEMFILE: packaging/quality.gemfile
-          BUNDLE_PATH: build/quality
+          BUNDLE_PATH: ../build/quality
         run: |
           bundle install --jobs 4 --retry 2
           bundle exec rubocop --no-parallel
