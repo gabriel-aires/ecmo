@@ -20,6 +20,18 @@ class SignatureTest < Minitest::Test
     FileUtils.remove_entry(@dir)
   end
 
+  def test_release_commands_and_invalid_inputs
+    output, = capture_io do
+      Distribution::Signature.run(['sign', '0.1.0', @archive, @key])
+      Distribution::Signature.run(['verify', '0.1.0', @archive, @signers])
+    end
+    assert_includes output, 'verify succeeded'
+    capture_io do
+      assert_raises(SystemExit) { Distribution::Signature.run([]) }
+      assert_raises(SystemExit) { Distribution::Signature.run(['bogus', '0.1.0', @archive, @key]) }
+    end
+  end
+
   def test_only_the_intended_version_file_and_publisher_verify
     assert_raises(ArgumentError) { @signature.verify(@signers) }
     @signature.sign(@key)

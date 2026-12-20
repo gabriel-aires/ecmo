@@ -2,7 +2,7 @@ name: Desktop native checks
 on:
   push:
     branches: [main, 'codex/desktop-*']
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', '!desktop/**/*.md', '.github/workflows/desktop.yml']
   pull_request:
     branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
@@ -24,7 +24,7 @@ jobs:
         shell: bash
     env:
       BUNDLE_GEMFILE: packaging/libui.gemfile
-      BUNDLE_PATH: build/runtime
+      BUNDLE_PATH: ../build/runtime
       BUNDLE_FROZEN: 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -53,6 +53,15 @@ jobs:
           tar -xzf dist/ecmo-libui-linux-x86_64.tar.gz -C "$dest"
           ldd "$dest/ecmo-libui/runtime/bin/ruby"
           env -i HOME="$HOME" LIBUIDIR=/invalid RUBYOPT=-rmissing "$dest/ecmo-libui/ecmo" --check
+      - name: Run the desktop quality suite on a private display
+        if: runner.os == 'Linux'
+        env:
+          BUNDLE_GEMFILE: packaging/quality.gemfile
+          BUNDLE_PATH: ../build/quality
+        run: |
+          bundle install --jobs 4 --retry 2
+          bundle exec rubocop --no-parallel
+          xvfb-run -a bundle exec ruby test/suite.rb
       - name: Refuse a shared Windows approval directory
         if: runner.os == 'Windows'
         shell: pwsh

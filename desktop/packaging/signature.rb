@@ -14,6 +14,18 @@ module Distribution
     IDENTITY = 'ecmo-desktop'
     FILES = [LINUX, MAC_ARM, MAC_INTEL, WINDOWS, 'ecmo-desktop.rb', 'ecmo-desktop.json'].freeze
 
+    def self.run(arguments)
+      action, version, file, key = arguments
+      abort 'Usage: signature.rb sign|verify VERSION FILE KEY_OR_ALLOWED_SIGNERS' unless arguments.size == 4
+      signature = new(version, file)
+      case action
+      when 'sign' then signature.sign(key)
+      when 'verify' then signature.verify(key)
+      else abort 'Unknown signature operation'
+      end
+      puts "#{action} succeeded for #{File.basename(file)} v#{version}"
+    end
+
     def initialize(version, file)
       raise ArgumentError, 'Use a numeric release version' unless /\A\d+\.\d+\.\d+\z/.match?(version)
 
@@ -57,14 +69,4 @@ module Distribution
   end
 end
 
-if $PROGRAM_NAME == __FILE__
-  action, version, file, key = ARGV
-  abort 'Usage: signature.rb sign|verify VERSION FILE KEY_OR_ALLOWED_SIGNERS' unless ARGV.size == 4
-  signature = Distribution::Signature.new(version, file)
-  case action
-  when 'sign' then signature.sign(key)
-  when 'verify' then signature.verify(key)
-  else abort 'Unknown signature operation'
-  end
-  puts "#{action} succeeded for #{File.basename(file)} v#{version}"
-end
+Distribution::Signature.run(ARGV) if $PROGRAM_NAME == __FILE__
