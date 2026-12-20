@@ -44,3 +44,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./packaging/windows_state_test.ps1
+      - name: Stage Windows runtime and launcher
+        if: runner.os == 'Windows'
+        run: |
+          sh packaging/runtime.sh
+          bundle exec ruby packaging/windows.rb
+      - name: Test extracted Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows_check.ps1
