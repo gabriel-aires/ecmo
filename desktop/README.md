@@ -89,6 +89,8 @@ Copy reviewed source into `roles/<name>/`, commit it with any new settings and a
 
 Keep a dedicated complete clone with a regular .git directory. Use simple filenames, UTF-8 text, up to 512 files and 2 MiB of committed content. Symlinks, submodules, binary files and most hidden names are rejected. Keep secrets out of this repository, even if private.
 
+Use the same spelling and case for every path component. ECMO rejects ambiguous directory names, trailing periods and Windows device names on all platforms. Keep `node.json` line endings identical to the commit. Use `*.json text eol=lf` in your Git attributes when sharing checkouts across operating systems.
+
 ## Trust and recovery
 
 - **Preview runs executable code on your workstation.** Ruby, templates and remote guards can have side effects. Only use code you would run directly. The separate worker isolates dependencies and output. It has your workstation privileges. Use trusted SSH accounts and workstations.
