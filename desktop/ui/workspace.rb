@@ -42,10 +42,7 @@ module Ecmo
     def add_host
       return if busy || !repository
 
-      starters = %w[helpers.rb backups/default.rb identity/default.rb identity/templates/identity.erb].all? do |name|
-        repository.files.key?("roles/#{name}")
-      end
-      Scaffold.add_host(repository.path, host, starter: starters)
+      Scaffold.add_host(repository.path, host, available: repository.files.keys)
       @message = "Created hosts/#{host}/. Review and commit the new files in Git, then reload."
     end
 
