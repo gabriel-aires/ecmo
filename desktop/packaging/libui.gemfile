@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+source 'https://rubygems.org'
+gem 'bcrypt_pbkdf'
+gem 'bigdecimal'
+gem 'csv'
+gem 'drb'
+gem 'ed25519'
+gem 'fiddle'
+gem 'glimmer-dsl-libui', '0.13.1'
+gem 'itamae', '1.16.0'
+gem 'mutex_m'
+gem 'net-ssh', '8.3.0'
+gem 'observer'
+gem 'ostruct'
+gem 'sequel', '~> 5.109'
+gem 'sqlite3', '~> 2.10'

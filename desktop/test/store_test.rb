@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require 'tmpdir'
+require_relative '../engine/store'
+
+class StoreTest < Minitest::Test
+  def test_rejects_public_directory_and_linked_database
+    Dir.mktmpdir do |dir|
+      File.chmod(0o755, dir)
+      assert_raises(Ecmo::Problem) { Ecmo::Store.new(dir) }
+      File.chmod(0o700, dir)
+      File.symlink('other', File.join(dir, 'desktop.sqlite3'))
+      assert_raises(Ecmo::Problem) { Ecmo::Store.new(dir) }
+    end
+  end
+
+  def test_history_is_scoped_and_bounded
+    Dir.mktmpdir do |dir|
+      store = Ecmo::Store.new(dir)
+      assert_raises(Ecmo::Problem) { store.save_host('../outside') }
+      outcome = { path: nil, action: 'Inspect', recipe: '', revision: '' }
+      store.record(**outcome, host: 'pine', message: 'unrelated')
+      101.times { |index| store.record(**outcome, host: 'oak', message: index.to_s) }
+      history = store.history(nil, 'oak')
+      assert_equal 100, history.length
+      assert_equal '100', history.first.last
+      assert_equal '1', history.last.last
+      assert_equal 'unrelated', store.history(nil, 'pine').first.last
+    ensure
+      store&.close
+    end
+  end
+end
