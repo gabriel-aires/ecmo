@@ -72,6 +72,57 @@ class ApplyRecoveryTest < Minitest::Test
     refute @workspace.poll
   end
 
+  def test_full_sqlite_database_stops_dispatch_and_recovers_without_losing_trust
+    @workspace.trust
+    finish(:inspect)
+    finish(:preview)
+    db = @store.instance_variable_get(:@db)
+    db.run('PRAGMA max_page_count = 1') # SQLite clamps this to the current size
+    error = assert_raises(Sequel::DatabaseError) do
+      100.times do
+        @store.record(path: @path, host: 'cedar', action: 'Apply', recipe: 'default.rb',
+                      revision: @workspace.repository.revision, message: Ecmo::Store::UNCONFIRMED)
+      end
+    end
+    assert_instance_of SQLite3::FullException, error.wrapped_exception
+    assert_nil @workspace.start(:apply)
+    assert_equal %w[inspect preview], @client.requests
+    assert_equal [:inspect], @workspace.available_actions
+    assert_equal 'ok', db.fetch('PRAGMA integrity_check').first.values.first
+    @workspace.close
+    @workspace = Ecmo::Workspace.new(client: @client)
+    assert @workspace.trusted?
+    finish(:inspect)
+    finish(:preview)
+    finish(:apply)
+    assert_equal 1, @client.requests.count('apply')
+  end
+
+  def test_abrupt_exit_after_dispatch_leaves_one_unconfirmed_entry
+    @workspace.trust
+    @workspace.close
+    program = <<~RUBY
+      require_relative 'ui/workspace'
+      client = Object.new
+      def client.request(payload)
+        exit! 42 if payload.fetch(:action) == 'apply'
+        { identity: { target: 'test' }, changes: ['directory'], plan: 'temporary' }
+      end
+      ui = Ecmo::Workspace.new(client: client)
+      %i[inspect preview apply].each do |action|
+        ui.start(action).join
+        ui.poll
+      end
+    RUBY
+    _, status = Open3.capture2(RbConfig.ruby, '-e', program, chdir: File.expand_path('..', __dir__))
+    assert_equal 42, status.exitstatus
+    @workspace = Ecmo::Workspace.new(client: @client)
+    assert_equal Ecmo::Store::UNCONFIRMED, @workspace.message
+    assert_equal(%w[Apply Preview Inspect], @workspace.events.map { |entry| entry[1] })
+    assert_equal [:inspect], @workspace.available_actions
+    assert_empty @client.requests
+  end
+
   def test_database_failure_after_dispatch_preserves_uncertainty
     @workspace.trust
     finish(:inspect)
