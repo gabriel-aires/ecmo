@@ -16,6 +16,13 @@ class ConnectionTest < Minitest::Test
     assert_nil verifier.fingerprint
     assert verifier.verify(**args, fingerprint: 'SHA256:fixture')
     assert_equal 'SHA256:fixture', verifier.fingerprint
+    unknown = []
+    def unknown.host = 'cedar'
+
+    assert_raises(Net::SSH::HostKeyUnknown) do
+      verifier.verify(**args, session: Session.new(unknown), fingerprint: 'SHA256:unknown')
+    end
+    assert_nil verifier.fingerprint
   end
 
   def test_worker_errors_are_actionable_and_redacted

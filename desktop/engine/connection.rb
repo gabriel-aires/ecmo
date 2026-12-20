@@ -14,11 +14,14 @@ module Ecmo
       attr_reader :fingerprint
 
       def verify(arguments)
+        @fingerprint = nil
         return false unless super
 
-        @fingerprint = arguments.fetch(:fingerprint)
-        @fingerprint = nil unless @fingerprint.start_with?('SHA256:')
-        !@fingerprint.nil?
+        fingerprint = arguments.fetch(:fingerprint)
+        return false unless fingerprint.start_with?('SHA256:')
+
+        @fingerprint = fingerprint
+        true
       end
     end
 
@@ -43,17 +46,23 @@ module Ecmo
       verifier = VerifiedKey.new
       Timeout.timeout(120) do
         Net::SSH.start(@host, @user, **@options, verify_host_key: verifier) do |ssh|
-          backend = Specinfra::Backend::Ssh.new(ssh: ssh, ssh_options: { user: @user },
-                                                host: @host, disable_sudo: true, ssh_without_env: true)
-          verify_account(backend)
-          raise Problem, 'SSH host verification did not return a fingerprint.' unless verifier.fingerprint
+          key = verifier.fingerprint
+          raise Problem, 'SSH host verification did not return a fingerprint.' unless key
 
-          yield backend, "#{@user}@#{@host}:#{@options.fetch(:port, 22)}", verifier.fingerprint
+          backend = verified_backend(ssh)
+          yield backend, "#{@user}@#{@host}:#{@options.fetch(:port, 22)}", key
         end
       end
     end
 
     private
+
+    def verified_backend(ssh)
+      backend = Specinfra::Backend::Ssh.new(ssh: ssh, ssh_options: { user: @user },
+                                            host: @host, disable_sudo: true, ssh_without_env: true)
+      verify_account(backend)
+      backend
+    end
 
     def verify_account(backend)
       check = backend.run_command('test "$PWD" = "$HOME" && test -w . && id -u')
