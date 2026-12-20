@@ -1,0 +1,7 @@
+# frozen_string_literal: true
+
+eval_gemfile 'libui.gemfile'
+gem 'minitest', '6.1.0'
+gem 'reek', require: false
+gem 'rubocop', require: false
+gem 'simplecov', require: false
