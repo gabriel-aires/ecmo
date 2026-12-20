@@ -53,3 +53,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./packaging/windows_check.ps1
+      - name: Build and relocate the macOS application
+        if: runner.os == 'macOS'
+        run: |
+          sh packaging/runtime.sh
+          bundle exec ruby packaging/macos.rb 0.0.0
+          dest="$RUNNER_TEMP/ECMO extracted"
+          ditto -x -k dist/ecmo-desktop-macos-*.zip "$dest"
+          app="$dest/ECMO Desktop.app/Contents"
+          otool -L "$app/Resources/runtime/bin/ruby"
+          env -i HOME="$HOME" TMPDIR="$TMPDIR" LIBUIDIR=/invalid RUBYOPT=-rmissing "$app/MacOS/ecmo" --check
