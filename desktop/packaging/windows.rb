@@ -18,6 +18,8 @@ module WindowsPackage
     stage_application(dir)
     runtime = stage_ruby(dir)
     bin = File.dirname(RbConfig.ruby)
+    # RubyInstaller resolves core libraries through the adjacent assembly manifest.
+    cp_r "#{bin}/ruby_builtin_dlls", "#{runtime}/bin"
     cp Dir.glob('*.dll', base: bin).map { |name| File.join(bin, name) }, "#{runtime}/bin"
     cp "#{bin}/rubyw.exe", "#{runtime}/bin"
     compile_launcher(dir)
