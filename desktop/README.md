@@ -95,8 +95,10 @@ Use the same spelling and case for every path component. ECMO rejects ambiguous 
 
 ## Trust and recovery
 
+**Apply unconfirmed** means the workstation has no final result. Check active jobs and actual application state before retrying. ECMO never replays the request. See [Recover an interrupted run](docs/recovery.md) and the [security review](docs/security-review.md).
+
 - **Preview runs executable code on your workstation.** Ruby, templates and remote guards can have side effects. Only use code you would run directly. The separate worker isolates dependencies and output. It has your workstation privileges. Use trusted SSH accounts and workstations.
-- The worker reads committed Git blobs into a private temporary tree. Apply rechecks the approved snapshot, destination and SSH key, then repeats the dry run and compares Itamae events. If the plan differs, inspect and preview again. These checks cannot make arbitrary code deterministic or eliminate concurrent filesystem changes. There is no automatic rollback.
+- The worker reads committed Git blobs into a private temporary tree. Apply rechecks the approved snapshot, destination and SSH key, then repeats the dry run and compares Itamae events. It checks approval and parameters again and uses a fresh copy for execution. If the plan differs, inspect and preview again. These checks cannot make arbitrary code deterministic or eliminate concurrent filesystem changes. There is no automatic rollback.
 - The worker creates temporary remote scratch space beneath a private directory and attempts cleanup on exit. After interruption, verify ownership and that no jobs are active before removing leftover scratch directories.
 - **Activity** shows up to 100 outcomes per repository and host. Sequel stores history, pins, workspace and commit approvals in `desktop.sqlite3`. Plans, credentials, source and raw recipe logs are excluded. A fresh data directory requires fresh approvals.
 - **Private storage** defaults to `~/.local/share/ecmo` on Linux and macOS and `%LOCALAPPDATA%\ECMO` on Windows. Override it with `ECMO_DATA_DIR` only in a trusted local directory. On Unix use your own directory (0700) and files (0600). On Windows keep access restricted to your user, SYSTEM and Administrators. If the storage check fails, investigate ownership, permissions and links before trusting any existing approval.

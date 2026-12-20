@@ -17,7 +17,7 @@ The Zorin Linux workstation ran the packaged CRuby 4.0.9 runtime against two dis
 
 ## Release rehearsal
 
-The [native workflow at 303ccc6](https://github.com/gabriel-aires/ecmo/actions/runs/50643805299) exercises Ubuntu x86-64, macOS on Intel and Apple Silicon, and Windows x64. It extracts archives into paths with spaces and starts the worker without contacting a server. It also checks that Windows rejects a shared approval directory. Only the Linux desktop has completed the two-host SSH journey.
+The [native workflow at 87c0308](https://github.com/gabriel-aires/ecmo/actions/runs/50650384990) exercises Ubuntu x86-64, macOS on Intel and Apple Silicon, and Windows x64. It extracts archives into paths with spaces and starts the worker without contacting a server. It also checks that Windows rejects a shared approval directory. Only the Linux desktop has completed the two-host SSH journey.
 
 **Lesson from relocation.** A successful start left a failure hidden on both Macs. Launching the child through Ruby's configured path loaded an incompatible Ruby library. The [client](../engine/client.rb) now selects the adjacent interpreter in a package. Keep the worker round trip in `--check` even when all libraries load in the parent.
 
@@ -25,11 +25,11 @@ Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed
 
 ## Quality checks
 
-The [review commands](../packaging/README.md) passed **56 tests and 426 assertions** with no skips on Zorin. SimpleCov reported 1,052 of 1,115 executable lines (94.34%) and 284 of 353 branches (80.45%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
+The [review commands](../packaging/README.md) passed **68 tests and 502 assertions** with no skips on Zorin. SimpleCov reported 1,112 of 1,176 executable lines (94.55%) and 306 of 374 branches (81.81%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 
-RuboCop 1.93.0 inspected 48 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
+RuboCop 1.93.0 inspected 54 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
 
-Reek reports 165 advisories after the packaging and private storage changes (41 engine, 103 UI, 21 packaging). Of the 19 additional findings, 12 are in packaging and seven in the engine. The counts below describe the earlier cleanup only.
+Reek reports 172 advisories (48 engine, 103 UI, 21 packaging). The seven additional findings since the 165-advisory review are in the engine. The SSH adapter keeps the method names required by Specinfra. Keep the subprocess timeout, pipe handling and cleanup together so reviewers can trace when the child is reaped. The counts below describe the earlier cleanup only.
 
 Keep the ordered build steps visible in each platform builder. The shared work already lives in [Stage](../packaging/stage.rb). The main maintenance pressure is now in [Store](../engine/store.rb), which combines database access with filesystem checks. If the storage rules grow, extract those checks as one unit with the corresponding permission tests. The existing checks intentionally consult the same file metadata several times.
 
@@ -56,4 +56,4 @@ The main design risk still lies in [Workspace](../ui/workspace.rb). A second con
 
 ## Release limits
 
-Before distribution, review bundled libraries and their license obligations, enroll a publisher key independently, complete platform signing and run the [clean desktop checks](../packaging/native.md#acceptance-on-every-platform) including upgrades and uninstall. Exercise disconnects during a write, interrupted scratch cleanup and a shared checkout edited concurrently. Obtain independent review of local Ruby trust, SSH handling and history redaction. There is no unattended repair, hardened Ruby sandbox or rollback guarantee. No test here establishes production readiness or commercial demand.
+Before distribution, review bundled libraries and their license obligations, enroll a publisher key independently, complete platform signing and run the [clean desktop checks](../packaging/native.md#acceptance-on-every-platform) including upgrades and uninstall. See the [security review](security-review.md) for verified disconnects, interrupted cleanup, concurrent changes and pending endurance work. Obtain independent review of local Ruby trust, SSH handling and history redaction. There is no unattended repair, hardened Ruby sandbox or rollback guarantee. No test here establishes production readiness or commercial demand.
