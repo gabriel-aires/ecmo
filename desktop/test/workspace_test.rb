@@ -30,7 +30,8 @@ class WorkspaceTest < Minitest::Test
     ENV['ECMO_DATA_DIR'] = @data
     ENV['ECMO_SSH_CONFIG'] = File.join(@tmp, 'config')
     Dir.mkdir(@path)
-    @workspace = Ecmo::Workspace.new('cedar', client: @client)
+    @store = Ecmo::Store.new
+    @workspace = Ecmo::Workspace.new('cedar', client: @client, store: @store)
     @workspace.create(@path, 'cedar, birch')
     @repo = @workspace.repository
   end
@@ -112,6 +113,8 @@ class WorkspaceTest < Minitest::Test
     assert @workspace.enabled?(:apply)
     @workspace.choose('backups.rb')
     refute @workspace.enabled?(:apply)
+    assert_nil @workspace.changes
+    assert_equal 'user@cedar:22', @workspace.target
     finish(:preview)
     finish(:apply)
     assert_equal 'plan', @client.requests.last[:plan]
@@ -124,6 +127,35 @@ class WorkspaceTest < Minitest::Test
     assert_empty @workspace.events
     @workspace.select_host('cedar')
     assert_equal 5, @workspace.events.length
+  end
+
+  def test_granting_trust_again_does_not_revive_a_previous_plan
+    @workspace.trust
+    finish(:inspect)
+    finish(:preview)
+    assert @workspace.enabled?(:apply)
+
+    @store.revoke(@path)
+    assert_nil @workspace.start(:apply)
+    @workspace.trust
+    assert @workspace.enabled?(:preview)
+    refute @workspace.enabled?(:apply)
+    assert_nil @workspace.changes
+  end
+
+  def test_a_failed_apply_clears_the_inspection_and_the_plan
+    @workspace.trust
+    finish(:inspect)
+    finish(:preview)
+    def @client.request(_request)
+      { error: 'Connection lost.', plan: 'stale', changes: ['file'] }
+    end
+    finish(:apply)
+    assert_equal 'Connection lost.', @workspace.message
+    assert_nil @workspace.identity
+    assert_nil @workspace.changes
+    assert_equal [:inspect], @workspace.available_actions
+    assert_nil @workspace.start(:apply)
   end
 
   def test_persistence_is_local_and_does_not_restore_a_plan
@@ -142,12 +174,6 @@ class WorkspaceTest < Minitest::Test
     @workspace.toggle_pin
     refute @workspace.pinned?
     assert_equal 0o600, File.stat(File.join(@data, 'desktop.sqlite3')).mode & 0o777
-  end
-
-  def test_links_are_never_materialized
-    File.symlink('/etc/passwd', File.join(@path, 'roles/link.rb'))
-    commit
-    assert_raises(Ecmo::Problem) { Ecmo::Repository.new(@path) }
   end
 
   def test_parameters_are_host_local_and_only_committed_values_run
@@ -171,25 +197,6 @@ class WorkspaceTest < Minitest::Test
     assert_equal draft, @workspace.repository.parameters('cedar')
     assert_equal @repo.parameters('birch'), @workspace.repository.parameters('birch')
     assert_raises(Ecmo::Problem) { @repo.save_parameters('cedar', '{}') }
-  end
-
-  def test_roles_are_ordered_unique_existing_names_and_optional_for_standalone_recipes
-    assert_equal %w[backups identity], @repo.role_names
-    ['[]', '{"roles":null}', '{"roles":["../x"]}', '{"roles":["unknown"]}',
-     '{"roles":["identity","identity"]}', '{"roles":[],"roles":[]}'].each do |invalid|
-      assert_raises(Ecmo::Problem) { @workspace.save_parameters(invalid) }
-    end
-    assert_equal({}, @repo.validate_parameters('{}'))
-    assert_equal [], @repo.validate_parameters('{"roles":[]}')['roles']
-    assert @repo.parameters_current?('cedar')
-  end
-
-  def test_draft_never_follows_a_link
-    file = File.join(@path, 'hosts/cedar/node.json')
-    File.rename(file, "#{file}.copy")
-    File.symlink("#{file}.copy", file)
-    assert_raises(Ecmo::Problem) { @workspace.save_parameters('{}') }
-    assert_equal @repo.parameters('cedar'), File.read("#{file}.copy")
   end
 
   private

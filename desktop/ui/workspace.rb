@@ -41,7 +41,7 @@ module Ecmo
     end
 
     def add_host
-      return if busy || !repository
+      return unless repository_idle?
 
       Scaffold.add_host(repository.path, host, available: repository.files.keys)
       @message = "Created hosts/#{host}/. Review and commit the new files in Git, then reload."
@@ -86,17 +86,18 @@ module Ecmo
     end
 
     def trust
-      return if busy || !repository
+      return unless repository_idle?
       unless Repository.new(repository.path).identity == repository.identity
         raise Problem, 'HEAD changed during review. Reload and review the new revision.'
       end
 
       @store.trust(repository)
-      @message = 'Commit trusted for this repository. Inspect a host, then preview.'
+      clear_recipe_result
+      @message = identity ? 'Commit trusted. Preview changes before applying.' : 'Commit trusted. Inspect a host first.'
     end
 
     def revoke
-      return if busy || !repository
+      return unless repository_idle?
 
       @store.revoke(repository.path)
       reset
@@ -129,7 +130,7 @@ module Ecmo
       return if busy || !recipes.include?(name) || name == recipe
 
       @recipe = name
-      @plan = @changes = @details = nil
+      clear_recipe_result
       @message = 'Recipe selected. Preview changes before applying.'
     end
 
@@ -155,7 +156,7 @@ module Ecmo
 
       request = { action: action.to_s, host: host, identity: identity,
                   repository: repository&.identity, recipe: recipe, plan: @plan }
-      @plan = @changes = @details = nil
+      clear_recipe_result
       @message = { inspect: 'Inspecting', preview: 'Previewing', apply: 'Applying' }.fetch(action) + " on #{host}…"
       @busy = action
       Thread.new do
@@ -187,6 +188,10 @@ module Ecmo
 
     private
 
+    def repository_idle?
+      repository_open? && !busy
+    end
+
     def accept_result(action, result)
       @identity, @health, @changes, @details = result.values_at(:identity, :health, :changes, :details)
       @plan = result[:plan] if action == :preview
@@ -202,7 +207,12 @@ module Ecmo
     end
 
     def reset
-      @identity = @health = @plan = @changes = @details = nil
+      @identity = @health = nil
+      clear_recipe_result
+    end
+
+    def clear_recipe_result
+      @plan = @changes = @details = nil
     end
 
     def load_repository(repo)
