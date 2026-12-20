@@ -115,7 +115,7 @@ module Ecmo
       files.each do |name, content|
         file = File.join(dir, name)
         FileUtils.mkdir_p(File.dirname(file), mode: 0o700)
-        File.write(file, content, mode: 'wx', perm: 0o600)
+        File.write(file, content, mode: 'wbx', perm: 0o600)
       end
     end
 
@@ -127,11 +127,12 @@ module Ecmo
 
     def write_draft(relative, text)
       file = File.join(path, relative)
-      return File.write(file, text, mode: 'wx', perm: 0o600) unless files.key?(relative)
+      return File.write(file, text, mode: 'wbx', perm: 0o600) unless files.key?(relative)
 
       Tempfile.create('ecmo-', File.dirname(file)) do |tmp|
+        tmp.binmode
         tmp.write(text)
-        tmp.flush
+        tmp.close
         File.rename(tmp.path, file)
       end
     end

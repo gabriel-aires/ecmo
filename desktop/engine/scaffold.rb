@@ -18,7 +18,7 @@ module Ecmo
 
       Git.run(path, 'init', '--initial-branch=main', '--template=')
       FileUtils.cp_r(Dir.glob("#{ROOT}/*"), path)
-      File.write(File.join(path, '.gitignore'), ".env\n.env.*\n*.key\n*.pem\n")
+      File.binwrite(File.join(path, '.gitignore'), ".env\n.env.*\n*.key\n*.pem\n")
       names.each { |name| add_host(path, name, available: STARTER_FILES) }
       commit_initial_files(path)
       Repository.new(path)
@@ -33,12 +33,14 @@ module Ecmo
     end
 
     def validate_names(names)
-      return if names.length.between?(1, 100) && names.all? { |name| HOST_NAME.match?(name) }
+      Git.check_paths(names)
+      return if names.length.between?(1, 100) && names.all? { |name| Git.portable_name?(name) }
 
       raise Problem, 'Enter one to 100 SSH aliases using letters, digits, dots, underscores or hyphens.'
     end
 
     def add_host(path, name, available: [])
+      Git.check_paths(available + ["hosts/#{name}"])
       dir = create_host_directory(path, name)
       if !STARTER_FILES.empty? && (STARTER_FILES - available).empty?
         FileUtils.cp(Dir.glob("#{HOST}/*.rb"), dir)
@@ -47,7 +49,7 @@ module Ecmo
         FileUtils.cp(File.join(HOST, 'default.rb'), dir)
         data = { host: name, roles: [], settings: {}, tasks: {} }
       end
-      File.write(File.join(dir, 'node.json'), "#{JSON.pretty_generate(data)}\n")
+      File.binwrite(File.join(dir, 'node.json'), "#{JSON.pretty_generate(data)}\n")
     rescue Errno::EEXIST
       raise Problem, 'This host folder already exists. No existing files were replaced.'
     rescue SystemCallError
@@ -55,7 +57,7 @@ module Ecmo
     end
 
     def create_host_directory(path, name)
-      raise Problem, 'Enter a valid SSH alias.' unless HOST_NAME.match?(name)
+      raise Problem, 'Enter a portable SSH alias.' unless Git.portable_name?(name)
 
       root = File.join(path, 'hosts')
       raise Problem, 'The hosts folder cannot be a link.' if File.symlink?(root)

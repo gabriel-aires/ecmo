@@ -33,6 +33,17 @@ class RepositoryTest < Minitest::Test
     end
   end
 
+  def test_portable_host_and_path_rules
+    %w[con NUL.rb prn.txt COM1 lpt9 aux trailing.].each do |name|
+      assert_raises(Ecmo::Problem) { Ecmo::Git.parse_entry("100644 blob abc 1\troles/#{name}") }
+      assert_raises(Ecmo::Problem) { Ecmo::Scaffold.add_host(@path, name) }
+    end
+    assert_raises(Ecmo::Problem) { Ecmo::Git.check_paths(%w[hosts/Oak/a.rb hosts/oak/b.rb]) }
+    assert_raises(Ecmo::Problem) { Ecmo::Scaffold.add_host(@path, 'OAK', available: @repo.files.keys) }
+    assert_raises(Ecmo::Problem) { Ecmo::Scaffold.validate_names(%w[West west]) }
+    assert Ecmo::Git.portable_name?('console.rb')
+  end
+
   def test_single_recipe_without_role_or_node
     entry = File.join(@path, 'hosts', 'oak')
     FileUtils.remove_entry(entry)
