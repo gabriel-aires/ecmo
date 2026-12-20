@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require 'net/ssh'
+require 'timeout'
+require 'specinfra'
+require 'itamae'
+require_relative 'problem'
+
+module Ecmo
+  # Open a verified SSH session with a dedicated non-root identity.
+  class Connection
+    # Record the fingerprint only after the standard known-hosts check.
+    class VerifiedKey < Net::SSH::Verifiers::Always
+      attr_reader :fingerprint
+
+      def verify(arguments)
+        return false unless super
+
+        @fingerprint = arguments.fetch(:fingerprint)
+        @fingerprint = nil unless @fingerprint.start_with?('SHA256:')
+        !@fingerprint.nil?
+      end
+    end
+
+    # Read only connection data from a trusted workstation profile. Never
+    # inherit a proxy command, forwarding, or relaxed host key verification.
+    def initialize(name)
+      raise Problem, 'Enter an SSH alias such as staging.' unless HOST_NAME.match?(name)
+
+      path = ENV.fetch('ECMO_SSH_CONFIG', File.expand_path('~/.ssh/config'))
+      profile = Net::SSH::Config.for(name, [path])
+      @host = profile.fetch(:host_name, name)
+      @user = profile[:user]
+      raise Problem, 'Set a non-root User for this alias in your SSH config.' if !@user || @user == 'root'
+      raise Problem, 'Use a direct SSH connection. Proxies are unsupported.' if profile[:proxy]
+
+      @options = profile.slice(:keys, :keys_only, :user_known_hosts_file, :port)
+      @options.merge!(config: false, verify_host_key: :always, auth_methods: ['publickey'],
+                      non_interactive: true, forward_agent: false, timeout: 6)
+    end
+
+    def open
+      verifier = VerifiedKey.new
+      Timeout.timeout(120) do
+        Net::SSH.start(@host, @user, **@options, verify_host_key: verifier) do |ssh|
+          backend = Specinfra::Backend::Ssh.new(ssh: ssh, ssh_options: { user: @user },
+                                                host: @host, disable_sudo: true, ssh_without_env: true)
+          verify_account(backend)
+          raise Problem, 'SSH host verification did not return a fingerprint.' unless verifier.fingerprint
+
+          yield backend, "#{@user}@#{@host}:#{@options.fetch(:port, 22)}", verifier.fingerprint
+        end
+      end
+    end
+
+    private
+
+    def verify_account(backend)
+      check = backend.run_command('test "$PWD" = "$HOME" && test -w . && id -u')
+      return if check.success? && check.stdout.strip.match?(/\A[1-9]\d*\z/)
+
+      raise Problem, 'Use a non-root account with a writable home directory.'
+    end
+  end
+end
