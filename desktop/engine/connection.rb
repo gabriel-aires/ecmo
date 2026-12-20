@@ -5,6 +5,7 @@ require 'timeout'
 require 'specinfra'
 require 'itamae'
 require_relative 'problem'
+require_relative 'ssh_backend'
 
 module Ecmo
   # Open a verified SSH session with a dedicated non-root identity.
@@ -58,8 +59,7 @@ module Ecmo
     private
 
     def verified_backend(ssh)
-      backend = Specinfra::Backend::Ssh.new(ssh: ssh, ssh_options: { user: @user },
-                                            host: @host, disable_sudo: true, ssh_without_env: true)
+      backend = SshBackend.new(ssh, @user, @host)
       verify_account(backend)
       backend
     end
