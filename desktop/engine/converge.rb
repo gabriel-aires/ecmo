@@ -22,16 +22,19 @@ module Ecmo
         result = { identity: identity, health: Health.read(remote) }
         next result unless repo
 
-        run_entry(repo, request, remote, result)
+        result.merge(run_entry(repo, request, remote))
       end
     end
 
-    def self.run_entry(repo, request, remote, result)
+    def self.run_entry(repo, request, remote)
       host, recipe = request.values_at(:host, :recipe)
       repo.materialize(host, recipe) do |file, nodes|
         job = new(remote, file, nodes)
-        context = [repo.identity, host, recipe, result[:identity]]
-        result.merge(job.execute(request[:action], context, request[:plan]))
+        context = [repo.identity, host, recipe, request.fetch(:identity)]
+        case request.fetch(:action)
+        when 'preview' then job.preview(context)
+        when 'apply' then job.apply(context, request[:plan])
+        end
       end
     end
 
@@ -53,24 +56,22 @@ module Ecmo
       @nodes = nodes
     end
 
-    def execute(action, context, expected)
-      preview = run(true)
-      token = Digest::SHA256.hexdigest(JSON.generate([context, preview.signature]))
-      changes = preview.changes
-      if action == 'preview'
-        return { changes: changes, details: preview.details, plan: changes.empty? ? nil : token }
-      end
-      unless expected == token && !changes.empty?
+    def preview(context)
+      changes = run(preview: true)
+      changes.summary.merge(plan: changes.plan_for(context))
+    end
+
+    def apply(context, expected)
+      unless expected.is_a?(String) && expected == preview(context)[:plan]
         raise Problem, 'The plan changed. Inspect and preview again before applying.'
       end
 
-      applied = run(false)
-      { changes: applied.changes, details: applied.details }
+      run(preview: false).summary
     end
 
     private
 
-    def run(preview)
+    def run(preview:)
       changes = ChangeSet.new
       run_recipe(changes, preview)
       changes

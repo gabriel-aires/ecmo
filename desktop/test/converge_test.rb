@@ -51,7 +51,7 @@ class ConvergeTest < Minitest::Test
 
   def test_scratch_is_private_and_removed_even_when_ruby_fails
     File.write(@file, "raise 'sensitive'")
-    error = assert_raises(Ecmo::Problem) { @job.execute('preview', [], nil) }
+    error = assert_raises(Ecmo::Problem) { @job.preview([]) }
     assert_match(/Itamae failed/, error.message)
     refute_includes error.message, 'sensitive'
     command = @remote.commands.first
@@ -62,30 +62,34 @@ class ConvergeTest < Minitest::Test
 
   def test_preview_compares_before_execution_and_hides_commands
     File.write(@file, "execute 'echo hidden'")
-    plan = @job.execute('preview', ['cedar'], nil)
+    plan = @job.preview(['cedar'])
     assert_equal [['execute', '']], plan[:details]
     refute_nil plan[:plan]
-    assert_raises(Ecmo::Problem) { @job.execute('apply', ['birch'], plan[:plan]) }
+    assert_raises(Ecmo::Problem) { @job.apply(['cedar'], nil) }
+    File.write(@file, "execute 'echo hidden revision'")
+    assert_raises(Ecmo::Problem) { @job.apply(['cedar'], plan[:plan]) }
+    File.write(@file, "execute 'echo hidden'")
+    assert_raises(Ecmo::Problem) { @job.apply(['birch'], plan[:plan]) }
     refute(@remote.commands.any? { |command| command.to_s.include?('hidden') })
-    assert_equal ['execute'], @job.execute('apply', ['cedar'], plan[:plan])[:changes]
+    assert_equal ['execute'], @job.apply(['cedar'], plan[:plan])[:changes]
     assert_equal(1, @remote.commands.count { |command| command.to_s.include?('hidden') })
   end
 
   def test_unchanged_and_invalid_recipes
     File.write(@file, '# empty')
-    assert_nil @job.execute('preview', [], nil)[:plan]
-    assert_raises(Ecmo::Problem) { @job.execute('apply', [], nil) }
+    assert_nil @job.preview([])[:plan]
+    assert_raises(Ecmo::Problem) { @job.apply([], nil) }
     File.write(@file, '(')
-    assert_match(/syntax/, assert_raises(Ecmo::Problem) { @job.execute('preview', [], nil) }.message)
+    assert_match(/syntax/, assert_raises(Ecmo::Problem) { @job.preview([]) }.message)
     File.write(@file, "include_recipe 'missing.rb'")
-    assert_match(/missing/, assert_raises(Ecmo::Problem) { @job.execute('preview', [], nil) }.message)
+    assert_match(/missing/, assert_raises(Ecmo::Problem) { @job.preview([]) }.message)
     File.write(@file, 'raise Timeout::Error')
-    assert_raises(Timeout::Error) { @job.execute('preview', [], nil) }
+    assert_raises(Timeout::Error) { @job.preview([]) }
   end
 
   def test_failed_scratch_creation_does_not_remove_an_unknown_directory
     @remote.status = 1
-    assert_raises(Ecmo::Problem) { @job.execute('preview', [], nil) }
+    assert_raises(Ecmo::Problem) { @job.preview([]) }
     assert_equal 1, @remote.commands.size
     assert_raises(Ecmo::Problem) { Ecmo::Health.read(@remote) }
   end
@@ -106,6 +110,19 @@ class ConvergeTest < Minitest::Test
     assert_match(/Request failed/, Ecmo::Worker.call(action: 'apply')[:error])
   end
 
+  def test_apply_uses_the_inspected_destination_and_preview
+    repo = approved_repo("execute 'echo hidden'")
+    request = { host: 'cedar', action: 'inspect' }
+    identity = Ecmo::Converge.call(request, connection: @remote).fetch(:identity)
+    request.merge!(action: 'preview', recipe: 'default.rb', repository: repo.identity, identity: identity)
+    preview = Ecmo::Converge.call(request, connection: @remote)
+    request.merge!(action: 'apply', plan: preview.fetch(:plan))
+    result = Ecmo::Converge.call(request, connection: @remote)
+    assert_equal [['execute', '']], result[:details]
+    refute result.key?(:plan)
+    assert_equal(1, @remote.commands.count { |command| command.to_s.include?('hidden') })
+  end
+
   def test_inspected_host_key_must_still_match
     repo = approved_repo
     request = { host: 'cedar', action: 'inspect' }
@@ -122,7 +139,9 @@ class ConvergeTest < Minitest::Test
     signature = lambda do |mode|
       changes = Ecmo::ChangeSet.new
       changes.event(:attribute_changed, from: { mode: mode }, to: { mode: '700', block: proc {} })
-      changes.signature
+      changes.event(:resource_started, resource_type: :file, resource_name: 'logs/report')
+      changes.event(:resource_updated)
+      changes.plan_for(['cedar'])
     end
     assert_equal signature.call('755'), signature.call('755')
     refute_equal signature.call('755'), signature.call('777')
@@ -130,11 +149,12 @@ class ConvergeTest < Minitest::Test
 
   private
 
-  def approved_repo
+  def approved_repo(recipe = nil)
     path = File.join(@tmp, 'repo')
     Dir.mkdir(path)
     Ecmo::Repository.git(path, 'init', '--template=')
     Ecmo::Scaffold.add_host(path, 'cedar')
+    File.write(File.join(path, 'hosts/cedar/default.rb'), recipe) if recipe
     Ecmo::Repository.git(path, 'add', 'hosts')
     Ecmo::Repository.git(path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
     repo = Ecmo::Repository.new(path)
