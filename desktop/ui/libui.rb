@@ -120,18 +120,23 @@ module Ecmo
       change { @workspace.start(key) }
     end
 
-    def update_actions
+    def update_actions(trusted: nil)
       @editor.update
-      switchable = @editor.switchable?
-      [@entry, @list, @new, @new_menu, @open, @open_menu, @quit].each { |control| control.enabled = switchable }
-      [@reload, @reload_menu, @close].each do |control|
-        control.enabled = switchable && !@workspace.repository.nil?
-      end
+      update_navigation
+      ready = @editor.ready?
+      trusted = @workspace.trusted? if ready && trusted.nil?
+      actions = @workspace.available_actions(trusted: ready && trusted)
       @buttons.each do |key, widget|
-        ready = key == :inspect || @editor.ready?
-        widget.enabled = @commands[key].enabled = ready && @workspace.enabled?(key)
+        widget.enabled = @commands[key].enabled = actions.include?(key)
       end
       @status.text = @editor.status
+    end
+
+    def update_navigation
+      switchable = @editor.switchable?
+      [@entry, @list, @new, @new_menu, @open, @open_menu, @quit].each { |control| control.enabled = switchable }
+      can_reload = switchable && @workspace.repository_open?
+      [@reload, @reload_menu, @close].each { |control| control.enabled = can_reload }
     end
 
     def change
@@ -145,29 +150,31 @@ module Ecmo
 
     def render
       @rendering = true
-      render_header
-      render_repository(@workspace.repository)
+      trusted = @workspace.trusted?
+      render_header(trusted)
+      render_repository(@workspace.repository, trusted)
       @editor.refresh
-      @source.refresh(@workspace)
+      @source.refresh(@workspace, trusted: trusted)
       @resources.cell_rows = @workspace.details || []
       @properties.cell_rows = @workspace.properties
       @log.cell_rows = @workspace.events.map(&:dup)
-      update_actions
+      update_actions(trusted: trusted)
     ensure
       @rendering = false
     end
 
-    def render_header
-      available = !@workspace.busy
-      repo = @workspace.repository
-      @pin.enabled = available && HOST_NAME.match?(@workspace.host)
-      @entry.text = @workspace.host if @entry.text != @workspace.host
-      @revoke.enabled = available && @workspace.trusted?
-      @add.enabled = (!repo.nil? && available && HOST_NAME.match?(@workspace.host) && @workspace.recipes.empty?)
+    def render_header(trusted)
+      host = @workspace.host
+      idle = !@workspace.busy
+      valid = idle && HOST_NAME.match?(host)
+      @entry.text = host if @entry.text != host
+      @pin.enabled = valid
+      @revoke.enabled = idle && trusted
+      @add.enabled = valid && @workspace.repository_open? && @workspace.recipes.empty?
     end
 
-    def render_repository(repo)
-      trust = @workspace.trusted? ? 'Trusted' : 'Review in Source'
+    def render_repository(repo, trusted)
+      trust = trusted ? 'Trusted' : 'Review in Source'
       @revision.text = if repo
                          "#{File.basename(repo.path)}    #{repo.revision[0, 12]}    #{trust}"
                        else
@@ -179,20 +186,22 @@ module Ecmo
     end
 
     def render_hosts(repo)
-      rows = @workspace.hosts.map { |name|
+      hosts = @workspace.hosts
+      rows = hosts.map { |name|
         [@workspace.pinned?(name) ? "★ #{name}" : name, repo ? repo.recipes(name).size.to_s : '—']
       }
       @list.cell_rows = rows if @list.cell_rows != rows
-      index = @workspace.hosts.index(@workspace.host)
+      index = hosts.index(@workspace.host)
       @list.selection = index || [] if @list.selection != index
     end
 
     def render_selector
       options = @workspace.recipes
-      names = options.empty? ? ['No recipe'] : options
+      available = options.any?
+      names = available ? options : ['No recipe']
       @recipe.items = names if @recipe.items != names
       @recipe.selected = options.index(@workspace.recipe) || 0
-      @recipe.enabled = !@workspace.busy && !options.empty?
+      @recipe.enabled = available && !@workspace.busy
     end
 
     def render_details(repo)
@@ -200,7 +209,7 @@ module Ecmo
         ['Repository', repo&.path || 'None'], ['Commit', repo&.revision || '—'],
         ['SSH destination', @workspace.target || 'Inspect first'],
         ['Host key', (@workspace.identity || {}).fetch(:key, '—')],
-        ['Entry point', @workspace.recipe ? "hosts/#{@workspace.host}/#{@workspace.recipe}" : 'None'],
+        ['Entry point', @workspace.entry_path || 'None'],
         ['Execution', 'Itamae over SSH as the configured user'],
         ['Changes', Array(@workspace.changes).join(', ')]
       ]

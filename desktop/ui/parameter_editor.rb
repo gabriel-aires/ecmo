@@ -54,7 +54,7 @@ module Ecmo
       writable = idle && !@dirty
       @restore.enabled = idle && @editing
       @save.enabled = writable && @editing
-      @params.enabled = @workspace.recipe && (writable || (idle && @editing))
+      @params.enabled = (writable || (idle && @editing)) && !@workspace.recipe.nil?
     end
 
     def switchable?
