@@ -18,25 +18,34 @@ class DistributionTest < Minitest::Test
   def test_missing_or_malformed_artifacts_stop_generation
     assert_raises(ArgumentError) { Distribution::Release.new('../latest', @dir) }
     assert_raises(ArgumentError) { @release.scoop }
-    assert_raises(ArgumentError) { @release.cask }
+    assert_raises(ArgumentError) { @release.linux_cask }
     archive(Distribution::WINDOWS, 'other.exe')
     assert_raises(ArgumentError) { @release.scoop }
   end
 
   def test_linux_only_and_portable_casks
     digest = archive(Distribution::LINUX, 'ecmo-libui/ecmo')
-    assert_includes @release.cask, digest
-    assert_includes @release.cask, 'depends_on :linux'
-    assert_includes @release.cask, 'desktop-v0.1.0/'
+    linux = @release.linux_cask
+    assert_includes linux, digest
+    assert_includes linux, 'depends_on :linux'
+    assert_includes linux, 'desktop-v0.1.0/'
     local = Distribution::Release.new('0.1.0', @dir, local: true)
-    assert_includes local.cask, 'file://'
-    assert_raises(ArgumentError) { @release.cask(mac: true) }
+    assert_includes local.linux_cask, 'file://'
+    assert_raises(ArgumentError) { @release.portable_cask }
 
     apple = archive(Distribution::MAC, 'ECMO Desktop.app/Contents/Info.plist')
-    cross_platform = @release.cask(mac: true)
+    cross_platform = @release.portable_cask
     assert_includes cross_platform, apple
     assert_includes cross_platform, digest
     refute_includes cross_platform, 'depends_on :linux'
+    linux_block, mac_block = cross_platform.split('on_macos do')
+    assert_includes linux_block, 'on_linux do'
+    assert_includes mac_block, 'app "ECMO Desktop.app"'
+    assert_includes mac_block, Distribution::MAC
+    refute_includes mac_block, Distribution::LINUX
+    shared = linux.lines.grep(/^  (?:sha256|url|depends_on arch|binary)/)
+    assert_equal 4, shared.size
+    assert_includes linux_block, shared.map { |line| "  #{line}" }.join
   end
 
   def test_scoop_hash_and_shortcut

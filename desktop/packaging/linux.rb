@@ -83,11 +83,13 @@ module Package
   def native_marker(spec, dest, base)
     # RubyGems installed native libraries under lib/. Keep its completion marker.
     rm_rf "#{base}/ext"
-    marker = spec.gem_build_complete_path.delete_prefix("#{spec.base_dir}/")
+    source = spec.gem_build_complete_path
+    marker = source.delete_prefix("#{spec.base_dir}/")
     raise 'Unexpected gem layout' unless marker.start_with?('extensions/')
 
-    mkdir_p File.dirname("#{dest}/#{marker}")
-    cp spec.gem_build_complete_path, "#{dest}/#{marker}"
+    target = File.join(dest, marker)
+    mkdir_p File.dirname(target)
+    cp source, target
   end
 end
 
