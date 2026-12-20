@@ -9,8 +9,8 @@ module MacPackage
   module_function
 
   APP = 'build/ECMO Desktop.app'
-  CONTENTS = "#{APP}/Contents"
-  RESOURCES = "#{CONTENTS}/Resources"
+  CONTENTS = "#{APP}/Contents".freeze
+  RESOURCES = "#{CONTENTS}/Resources".freeze
 
   def build(version)
     abort 'Use macOS Ruby 4.0.9' unless RUBY_PLATFORM.include?('darwin') && RUBY_VERSION == '4.0.9'
