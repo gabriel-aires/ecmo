@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'host_info'
+require_relative 'activity'
 require_relative '../engine/client'
 require_relative '../engine/store'
 require_relative '../engine/scaffold'
@@ -9,8 +10,8 @@ module Ecmo
   # Presentation model for one selected alias and at most one running action.
   class Workspace
     include HostInfo
+    include Activity
 
-    ACTIONS = { inspect: 'Inspect', preview: 'Preview', apply: 'Apply' }.freeze
     attr_reader :host, :repository, :recipe, :message, :busy, :health, :identity, :changes, :events, :details
 
     def initialize(host = '', store: Store.new, client: Client.new)
@@ -157,6 +158,7 @@ module Ecmo
       request = { action: action.to_s, host: host, identity: identity,
                   repository: repository&.identity, recipe: recipe, plan: @plan }
       clear_recipe_result
+      @apply_id = log_action(action, Store::UNCONFIRMED) if action == :apply
       @message = { inspect: 'Inspecting', preview: 'Previewing', apply: 'Applying' }.fetch(action) + " on #{host}…"
       @busy = action
       Thread.new do
@@ -164,6 +166,10 @@ module Ecmo
       rescue StandardError
         @results << { error: 'Worker stopped. Inspect again to confirm the host state.' }
       end
+    rescue Sequel::Error
+      reset
+      @message = 'Nothing started. Check local storage, then inspect and preview again.'
+      nil
     end
 
     def poll
@@ -174,6 +180,7 @@ module Ecmo
       @busy = nil
       reset
       @message = result[:error] || accept_result(action, result)
+      @message = "#{message} Check host state before retrying." if action == :apply && result[:error]
       record(action)
       true
     end
@@ -200,6 +207,7 @@ module Ecmo
 
     def guidance
       return 'Select an SSH alias or open a local IaC repository.' if host.empty?
+      return Store::UNCONFIRMED if unconfirmed_apply?
       return 'Review this commit in Source before previewing any recipe.' if repository && !trusted?
       return 'No recipes for this alias. Choose Host → Add to repository.' if repository && !recipe
 
@@ -220,24 +228,6 @@ module Ecmo
       names = repo.hosts
       select_host(names.include?(host) ? host : names.first)
       @store.remember(repo.path, host)
-    end
-
-    def outcome(action)
-      return "Verified #{target}." if action == :inspect
-      return 'No changes needed.' if changes.empty?
-
-      summary = changes.tally.map { |type, count| "#{count} × #{type}" }.join(', ')
-      "#{action == :preview ? 'Planned' : 'Applied'} on #{host}: #{summary[0, 95]}"
-    end
-
-    def record(action)
-      path = repository&.path
-      @store.remember(path, host)
-      @store.record(path: path, host: host, action: ACTIONS.fetch(action),
-                    recipe: action == :inspect ? '' : recipe, revision: repository&.revision.to_s, message: message)
-      @events = @store.history(path, host)
-    rescue Sequel::Error
-      @message = "#{message} Activity could not be saved."
     end
   end
 end

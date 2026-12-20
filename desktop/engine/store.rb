@@ -8,6 +8,8 @@ module Ecmo
   # Only local preferences and outcomes. No SSH credentials, plan tokens,
   # raw diffs, recipe bodies or authoritative host configuration.
   class Store
+    UNCONFIRMED = 'Apply unconfirmed. Check for running jobs, inspect the host and preview again.'
+
     def self.default_directory
       return File.join(ENV.fetch('LOCALAPPDATA'), 'ECMO') if Gem.win_platform?
 
@@ -64,10 +66,18 @@ module Ecmo
 
     def record(path:, host:, **outcome)
       @db.transaction do
-        @runs.create(**outcome, path: path, host: host, time: Time.now.utc.to_i)
+        run = @runs.create(**outcome, path: path, host: host, time: Time.now.utc.to_i)
         scope = @runs.where(path: path, host: host)
         scope.exclude(id: scope.reverse(:id).limit(100).select(:id)).delete
+        run.id
       end
+    end
+
+    # Only the original activity row is updated. A lost response leaves a
+    # visible warning across restarts, never a queued command.
+    def finish_apply(id, message)
+      count = @runs.where(id: id, action: 'Apply', message: UNCONFIRMED).update(message: message)
+      raise Sequel::Error, 'Missing activity entry' unless count == 1
     end
 
     def history(path, host)

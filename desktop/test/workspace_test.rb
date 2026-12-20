@@ -151,7 +151,7 @@ class WorkspaceTest < Minitest::Test
       { error: 'Connection lost.', plan: 'stale', changes: ['file'] }
     end
     finish(:apply)
-    assert_equal 'Connection lost.', @workspace.message
+    assert_equal 'Connection lost. Check host state before retrying.', @workspace.message
     assert_nil @workspace.identity
     assert_nil @workspace.changes
     assert_equal [:inspect], @workspace.available_actions
