@@ -12,13 +12,13 @@ module Ecmo
       validate_names(names)
       raise Problem, 'Select an empty folder for the new repository.' unless File.directory?(path) && Dir.empty?(path)
 
-      Repository.git(path, 'init', '--initial-branch=main', '--template=')
+      Git.run(path, 'init', '--initial-branch=main', '--template=')
       FileUtils.cp_r(Dir.glob("#{ROOT}/*"), path)
       File.write(File.join(path, '.gitignore'), ".env\n.env.*\n*.key\n*.pem\n")
       names.each { |name| add_host(path, name, starter: true) }
-      Repository.git(path, 'add', '--', 'hosts', 'roles', 'README.md', '.gitignore')
-      Repository.git(path, '-c', 'user.name=ECMO', '-c', 'user.email=ecmo@localhost',
-                     'commit', '--no-gpg-sign', '-m', 'Initialize host configuration')
+      Git.run(path, 'add', '--', 'hosts', 'roles', 'README.md', '.gitignore')
+      Git.run(path, '-c', 'user.name=ECMO', '-c', 'user.email=ecmo@localhost',
+              'commit', '--no-gpg-sign', '-m', 'Initialize host configuration')
       Repository.new(path)
     rescue SystemCallError
       raise Problem, 'Setup incomplete. Check the destination and permissions before retrying.'

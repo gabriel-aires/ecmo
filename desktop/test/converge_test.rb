@@ -152,11 +152,11 @@ class ConvergeTest < Minitest::Test
   def approved_repo(recipe = nil)
     path = File.join(@tmp, 'repo')
     Dir.mkdir(path)
-    Ecmo::Repository.git(path, 'init', '--template=')
+    Ecmo::Git.run(path, 'init', '--template=')
     Ecmo::Scaffold.add_host(path, 'cedar')
     File.write(File.join(path, 'hosts/cedar/default.rb'), recipe) if recipe
-    Ecmo::Repository.git(path, 'add', 'hosts')
-    Ecmo::Repository.git(path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
+    Ecmo::Git.run(path, 'add', 'hosts')
+    Ecmo::Git.run(path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
     repo = Ecmo::Repository.new(path)
     store = Ecmo::Store.new
     store.trust(repo)

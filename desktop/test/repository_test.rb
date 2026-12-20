@@ -26,7 +26,7 @@ class RepositoryTest < Minitest::Test
   end
 
   def test_invalid_blobs_and_size_limit
-    ["bad\0", "ab\u202ecd", 'a' * Ecmo::Repository::MAX_BYTES].each do |content|
+    ["bad\0", "ab\u202ecd", 'a' * Ecmo::Git::MAX_BYTES].each do |content|
       File.write(File.join(@path, 'note'), content)
       commit
       assert_raises(Ecmo::Problem) { Ecmo::Repository.new(@path) }
@@ -51,9 +51,46 @@ class RepositoryTest < Minitest::Test
   end
 
   def test_oversize_parameter_draft_is_rejected
-    oversized = JSON.generate(value: 'a' * Ecmo::Repository::MAX_BYTES)
+    oversized = JSON.generate(value: 'a' * Ecmo::Git::MAX_BYTES)
     assert_raises(Ecmo::Problem) { @repo.save_parameters('oak', oversized) }
     assert @repo.parameters_current?('oak')
+  end
+
+  def test_first_draft_must_fit_the_same_file_limit_as_a_committed_tree
+    node = File.join(@path, 'hosts/oak/node.json')
+    File.unlink(node)
+    (Ecmo::Git::MAX_FILES - @repo.files.size + 1).times { |index| File.write(File.join(@path, "file#{index}"), '') }
+    commit
+    repo = Ecmo::Repository.new(@path)
+    assert_equal Ecmo::Git::MAX_FILES, repo.files.size
+    assert_raises(Ecmo::Problem) { repo.save_parameters('oak', '{}') }
+    refute File.exist?(node)
+    repo.save_parameters('pine', '{}')
+    assert_equal '{}', File.read(File.join(@path, 'hosts/pine/node.json'))
+  end
+
+  def test_draft_must_also_be_reviewable_text
+    assert_raises(Ecmo::Problem) { @repo.save_parameters('oak', JSON.generate(label: "a\u202eb")) }
+    assert @repo.parameters_current?('oak')
+  end
+
+  def test_git_batch_records_have_exact_byte_boundaries
+    entries = [Ecmo::Git::Entry.new('note', 'abc', 2), Ecmo::Git::Entry.new('empty', 'def', 0)]
+    batch = "abc blob 2\né\ndef blob 0\n\n"
+    assert_equal({ 'note' => 'é', 'empty' => '' }, Ecmo::Git.unpack(entries, batch))
+    [batch.chop, batch.sub('abc', 'def'), batch.sub("é\n", 'x'), "#{batch}extra"].each do |data|
+      assert_raises(Ecmo::Problem) { Ecmo::Git.unpack(entries, data) }
+    end
+  end
+
+  def test_empty_commit_has_no_hosts
+    Dir.mktmpdir do |dir|
+      Ecmo::Git.run(dir, 'init', '--template=')
+      Ecmo::Git.run(dir, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '--allow-empty', '-m',
+                    'test')
+      error = assert_raises(Ecmo::Problem) { Ecmo::Repository.new(dir) }
+      assert_match(/No hosts/, error.message)
+    end
   end
 
   def test_absent_host_tree_blocks_draft
@@ -66,7 +103,7 @@ class RepositoryTest < Minitest::Test
   private
 
   def commit
-    Ecmo::Repository.git(@path, 'add', '-A')
-    Ecmo::Repository.git(@path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
+    Ecmo::Git.run(@path, 'add', '-A')
+    Ecmo::Git.run(@path, '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', 'commit', '-m', 'test')
   end
 end
