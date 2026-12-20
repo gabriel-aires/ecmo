@@ -8,6 +8,7 @@ SimpleCov.start do
   coverage :branch, minimum: 80
   cover '{engine,ui}/**/*.rb'
   cover 'packaging/distribution.rb'
+  cover 'packaging/signature.rb'
   skip '/test/'
   skip '/build/'
 end
