@@ -53,6 +53,15 @@ jobs:
           tar -xzf dist/ecmo-libui-linux-x86_64.tar.gz -C "$dest"
           ldd "$dest/ecmo-libui/runtime/bin/ruby"
           env -i HOME="$HOME" LIBUIDIR=/invalid RUBYOPT=-rmissing "$dest/ecmo-libui/ecmo" --check
+      - name: Run the desktop quality suite on a private display
+        if: runner.os == 'Linux'
+        env:
+          BUNDLE_GEMFILE: packaging/quality.gemfile
+          BUNDLE_PATH: build/quality
+        run: |
+          bundle install --jobs 4 --retry 2
+          bundle exec rubocop --no-parallel
+          xvfb-run -a bundle exec ruby test/suite.rb
       - name: Refuse a shared Windows approval directory
         if: runner.os == 'Windows'
         shell: pwsh
