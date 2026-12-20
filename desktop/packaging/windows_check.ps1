@@ -10,6 +10,12 @@ New-Item -ItemType Directory -Path $dest | Out-Null
 if ($LASTEXITCODE) { throw 'Extraction failed' }
 
 $launcher = Join-Path $dest 'ecmo-desktop\ecmo-desktop.exe'
+$root = Split-Path $launcher
+$env:Path = "$root\runtime\bin;$env:SystemRoot\System32;$env:SystemRoot"
+$env:GEM_HOME = $env:GEM_PATH = Join-Path $root 'gems'
+Remove-Item Env:BUNDLE_GEMFILE,Env:BUNDLE_PATH,Env:RUBYOPT,Env:RUBYLIB -ErrorAction SilentlyContinue
+& "$root\runtime\bin\ruby.exe" "$root\start.rb" --check
+if ($LASTEXITCODE) { throw 'Bundled Ruby startup failed' }
 $env:LIBUIDIR = 'C:\invalid'
 $env:RUBYOPT = '-rmissing'
 $check = Start-Process -FilePath $launcher -ArgumentList '--check' -Wait -PassThru -NoNewWindow
