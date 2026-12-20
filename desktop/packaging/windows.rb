@@ -17,12 +17,31 @@ module WindowsPackage
     mkdir dir
     stage_application(dir)
     runtime = stage_ruby(dir)
+    stage_installer(runtime)
+    stage_extension_libraries(runtime)
+    compile_launcher(dir)
+  end
+
+  def stage_installer(runtime)
     bin = File.dirname(RbConfig.ruby)
     # RubyInstaller resolves core libraries through the adjacent assembly manifest.
     cp_r "#{bin}/ruby_builtin_dlls", "#{runtime}/bin"
     cp Dir.glob('*.dll', base: bin).map { |name| File.join(bin, name) }, "#{runtime}/bin"
     cp "#{bin}/rubyw.exe", "#{runtime}/bin"
-    compile_launcher(dir)
+    # RubyGems' Windows defaults require the runtime helpers in site_ruby.
+    lib = RbConfig::CONFIG.fetch('rubylibprefix')
+    version = RbConfig::CONFIG.fetch('ruby_version')
+    cp_r "#{lib}/site_ruby/#{version}/ruby_installer", "#{runtime}/lib/ruby/#{version}"
+  end
+
+  # Native gems are compiled against the UCRT toolchain. Use the libraries
+  # that loaded successfully in this process, including transitive imports.
+  def stage_extension_libraries(runtime)
+    require_relative 'native_check'
+    powershell = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+    script = File.expand_path('windows_libraries.ps1', __dir__)
+    system powershell, '-NoProfile', '-NonInteractive', '-File', script, Process.pid.to_s,
+           File.expand_path("#{runtime}/bin"), exception: true
   end
 
   def compile_launcher(dir)
