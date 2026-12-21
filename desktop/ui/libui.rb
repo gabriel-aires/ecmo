@@ -6,6 +6,7 @@ require_relative 'parameter_editor'
 require_relative 'controls'
 require_relative 'recipe_view'
 require_relative 'activity_view'
+require_relative 'system_view'
 
 module Ecmo
   # Native widgets and callbacks. Workspace owns the action lifecycle.
@@ -18,6 +19,7 @@ module Ecmo
       @source = SourceView.new
       @plan = RecipeView.new
       @history = ActivityView.new
+      @system = SystemView.new
       @editor = ParameterEditor.new(workspace)
       @buttons = {}
       @commands = {}
@@ -84,7 +86,7 @@ module Ecmo
         top 0
         hexpand true
         vexpand true
-        tab_item('System') { @properties = report(%w[Property Value]) }
+        @system.build
         @plan.build
         parameter_tab
         @source.build { change { @workspace.trust } }
@@ -102,17 +104,8 @@ module Ecmo
       end
     end
 
-    def report(headers)
-      table {
-        headers.each { |name| text_column(name) }
-        sortable false
-        cell_rows []
-      }
-    end
-
     def configure_tables
       ::LibUI.table_column_set_width(@list.libui, 0, 80)
-      ::LibUI.table_column_set_width(@properties.libui, 0, 165)
     end
 
     def perform(key)
@@ -155,7 +148,7 @@ module Ecmo
       @editor.refresh
       @source.refresh(@workspace, trusted: trusted)
       @plan.refresh(@workspace)
-      @properties.cell_rows = @workspace.properties
+      @system.refresh(@workspace, trusted: trusted)
       @history.refresh(@workspace)
       update_actions(trusted: trusted)
     ensure
