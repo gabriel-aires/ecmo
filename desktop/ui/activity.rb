@@ -28,6 +28,12 @@ module Ecmo
                     message: text, **metrics)
     end
 
+    def begin_apply
+      pending = log_action(:apply, Store::UNCONFIRMED, status: 'Unconfirmed')
+      @apply_id = pending.id
+      @events = [pending, *events].first(Store::HISTORY_LIMIT)
+    end
+
     def run_status(action, failed)
       return 'Failed' if failed
       return 'Verified' if action == :inspect
