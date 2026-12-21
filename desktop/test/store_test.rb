@@ -5,6 +5,29 @@ require 'tmpdir'
 require_relative '../engine/store'
 
 class StoreTest < Minitest::Test
+  def test_old_history_survives_upgrade_and_reopen
+    Dir.mktmpdir do |dir|
+      store = Ecmo::Store.new(dir)
+      store.save_host('oak')
+      store.record(path: nil, host: 'oak', action: 'Apply', recipe: 'a.rb', revision: 'abc',
+                   message: Ecmo::Store::UNCONFIRMED)
+      store.close
+      Sequel.sqlite(File.join(dir, 'desktop.sqlite3')) do |db|
+        db.drop_column(:runs, :duration_ms)
+        db.drop_column(:runs, :status)
+      end
+      2.times do
+        store = Ecmo::Store.new(dir)
+        assert_equal ['oak'], store.saved_hosts
+        event = store.history(nil, 'oak').fetch(0)
+        assert_equal Ecmo::Store::UNCONFIRMED, event.message
+        assert_nil event.duration_ms
+        assert_nil event.status
+        store.close
+      end
+    end
+  end
+
   def test_windows_check_fails_closed_when_policy_blocks_the_script
     store = Ecmo::Store.allocate
     def store.system(*, **)
@@ -61,9 +84,9 @@ class StoreTest < Minitest::Test
       101.times { |index| store.record(**outcome, host: 'oak', message: index.to_s) }
       history = store.history(nil, 'oak')
       assert_equal 100, history.length
-      assert_equal '100', history.first.last
-      assert_equal '1', history.last.last
-      assert_equal 'unrelated', store.history(nil, 'pine').first.last
+      assert_equal '100', history.first.message
+      assert_equal '1', history.last.message
+      assert_equal 'unrelated', store.history(nil, 'pine').first.message
     ensure
       store&.close
     end

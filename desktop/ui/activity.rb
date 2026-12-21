@@ -9,7 +9,7 @@ module Ecmo
     private
 
     def unconfirmed_apply?
-      events.first&.last == Store::UNCONFIRMED
+      events.first&.message == Store::UNCONFIRMED
     end
 
     def outcome(action)
@@ -20,15 +20,30 @@ module Ecmo
       "#{action == :preview ? 'Planned' : 'Applied'} on #{host}: #{summary[0, 95]}"
     end
 
-    def log_action(action, text)
+    def log_action(action, text, **metrics)
       path = repository&.path
       @store.remember(path, host)
       @store.record(path: path, host: host, action: ACTIONS.fetch(action),
-                    recipe: action == :inspect ? '' : recipe, revision: repository&.revision.to_s, message: text)
+                    recipe: action == :inspect ? '' : recipe, revision: repository&.revision.to_s,
+                    message: text, **metrics)
     end
 
-    def record(action)
-      action == :apply ? @store.finish_apply(@apply_id, message) : log_action(action, message)
+    def run_status(action, failed)
+      return 'Failed' if failed
+      return 'Verified' if action == :inspect
+      return 'No changes' if changes.empty?
+
+      action == :preview ? 'Planned' : 'Applied'
+    end
+
+    def record(action, failed:)
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) - @started_at
+      metrics = { status: run_status(action, failed), duration_ms: elapsed }
+      if action == :apply
+        @store.finish_apply(@apply_id, message, **metrics)
+      else
+        log_action(action, message, **metrics)
+      end
       @events = @store.history(repository&.path, host)
     rescue Sequel::Error
       @message = "#{message} Activity could not be saved."

@@ -2,9 +2,12 @@
 
 require 'minitest/autorun'
 require 'timeout'
+require_relative 'parameter_checks'
 
 # Exercise actual GTK controls on a virtual display without connecting over SSH.
 class WindowTest < Minitest::Test
+  include ParameterChecks
+
   def test_native_review_and_draft
     skip 'Use xvfb-run for native controls' unless ENV['DISPLAY']
 
@@ -23,6 +26,7 @@ class WindowTest < Minitest::Test
       check_render_trust(store)
       check_repository_controls(path)
       check_preview
+      check_history(store)
       check_role_tools
       edit_parameters
       check_switch_and_close
@@ -34,33 +38,17 @@ class WindowTest < Minitest::Test
 
   private
 
-  def check_role_tools
-    editor = control(:editor)
-    roles = editor.instance_variable_get(:@roles)
-    field = editor.instance_variable_get(:@params)
-    original = field.text
-    roles.edit(:down)
-    refute editor.switchable?
-    assert_equal %w[identity backups], JSON.parse(field.text)['roles']
-    roles.edit(:up)
-    assert_equal original, field.text
-    roles.edit(:remove)
-    assert_equal ['identity'], JSON.parse(field.text)['roles']
-    roles.edit(:add)
-    assert_equal %w[identity backups], JSON.parse(field.text)['roles']
-    assert_equal original, @workspace.repository.parameters('cedar')
-    field.text = '{"ratio":1.000000000000000001,"roles":[]}'
-    @window.update_actions
-    roles.edit(:format)
-    assert_includes field.text, "1.000000000000000001,\n"
-    field.text = '{"roles":['
-    @window.update_actions
-    refute roles.instance_variable_get(:@add).enabled?
-    roles.edit(:add)
-    assert_equal '{"roles":[', field.text
-    editor.reset
-    @window.update_actions
-    assert editor.ready?
+  def check_history(store)
+    store.record(path: @workspace.repository.path, host: 'cedar', recipe: 'default.rb',
+                 revision: 'abc', action: 'Apply', message: 'Connection lost.', duration_ms: 1520, status: 'Failed')
+    @workspace.select_host('cedar')
+    @window.render
+    view = control(:history)
+    rows = view.instance_variable_get(:@table).cell_rows
+    assert_equal ['Failed', '1.52 s'], rows.first[2..3]
+    assert_equal(%w[Failed Applied Planned Verified Verified], rows.map { |row| row[2] })
+    assert_match(/partial changes/, view.instance_variable_get(:@guidance).text)
+    refute control(:buttons)[:apply].enabled?
   end
 
   def inspection_client
@@ -154,43 +142,6 @@ class WindowTest < Minitest::Test
     @window.render
     refute control(:commands)[:preview].enabled?
     assert control(:source).instance_variable_get(:@consent).enabled?
-  end
-
-  def edit_parameters
-    editor = control(:editor)
-    field = editor.instance_variable_get(:@params)
-    field.text = field.text.sub('Managed host', 'Edge')
-    @window.update_actions
-    refute editor.switchable?
-    assert editor.instance_variable_get(:@save).enabled?
-    check_external_change(editor, field)
-    @window.change { editor.save }
-    refute editor.ready?
-    assert editor.switchable?
-    refute field.enabled?
-    repo = @workspace.repository
-    File.write(File.join(repo.path, 'hosts/cedar/node.json'), repo.parameters('cedar'))
-    @window.render
-    assert editor.ready?
-    assert_equal @workspace.repository.parameters('cedar'), field.text
-  end
-
-  def check_external_change(editor, field)
-    path = File.join(@workspace.repository.path, 'hosts/cedar/node.json')
-    committed = File.read(path)
-    File.write(path, '{}')
-    @window.render
-    refute editor.switchable?
-    refute editor.instance_variable_get(:@save).enabled?
-    assert editor.instance_variable_get(:@restore).enabled?
-    assert_match(/Copy your edits/, editor.status)
-    assert_raises(Ecmo::Problem) { editor.save }
-    assert_equal '{}', File.read(path)
-    File.write(path, committed)
-    @window.render
-    refute editor.switchable?
-    assert_includes field.text, 'Edge'
-    assert editor.instance_variable_get(:@save).enabled?
   end
 
   def control(name)

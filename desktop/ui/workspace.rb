@@ -158,9 +158,10 @@ module Ecmo
       request = { action: action.to_s, host: host, identity: identity,
                   repository: repository&.identity, recipe: recipe, plan: @plan }
       clear_recipe_result
-      @apply_id = log_action(action, Store::UNCONFIRMED) if action == :apply
+      @apply_id = log_action(action, Store::UNCONFIRMED, status: 'Unconfirmed') if action == :apply
       @message = { inspect: 'Inspecting', preview: 'Previewing', apply: 'Applying' }.fetch(action) + " on #{host}…"
       @busy = action
+      @started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
       Thread.new do
         @results << @client.request(request)
       rescue StandardError
@@ -181,7 +182,7 @@ module Ecmo
       reset
       @message = result[:error] || accept_result(action, result)
       @message = "#{message} Check host state before retrying." if action == :apply && result[:error]
-      record(action)
+      record(action, failed: !result[:error].nil?)
       true
     end
 

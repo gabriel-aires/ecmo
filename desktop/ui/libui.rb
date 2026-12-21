@@ -5,6 +5,7 @@ require_relative 'source_view'
 require_relative 'parameter_editor'
 require_relative 'controls'
 require_relative 'recipe_view'
+require_relative 'activity_view'
 
 module Ecmo
   # Native widgets and callbacks. Workspace owns the action lifecycle.
@@ -16,6 +17,7 @@ module Ecmo
       @workspace = workspace
       @source = SourceView.new
       @plan = RecipeView.new
+      @history = ActivityView.new
       @editor = ParameterEditor.new(workspace)
       @buttons = {}
       @commands = {}
@@ -86,7 +88,7 @@ module Ecmo
         @plan.build
         parameter_tab
         @source.build { change { @workspace.trust } }
-        tab_item('Activity') { @log = report(%w[Time Action Recipe Commit Result]) }
+        @history.build
       }
     end
 
@@ -111,7 +113,6 @@ module Ecmo
     def configure_tables
       ::LibUI.table_column_set_width(@list.libui, 0, 80)
       ::LibUI.table_column_set_width(@properties.libui, 0, 165)
-      [128, 68, 90, 96, 450].each_with_index { |width, index| ::LibUI.table_column_set_width(@log.libui, index, width) }
     end
 
     def perform(key)
@@ -155,7 +156,7 @@ module Ecmo
       @source.refresh(@workspace, trusted: trusted)
       @plan.refresh(@workspace)
       @properties.cell_rows = @workspace.properties
-      @log.cell_rows = @workspace.events.map(&:dup)
+      @history.refresh(@workspace)
       update_actions(trusted: trusted)
     ensure
       @rendering = false
