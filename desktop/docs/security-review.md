@@ -10,10 +10,17 @@ This is a maintainer review of the code through `87c0308`. Independent review re
 | File transfer | Send files and directories directly to Itamae's scratch destination over the verified session. Avoid Specinfra's extra staging path. | [SSH adapter](../engine/ssh_backend.rb) and [callback tests](../test/ssh_backend_test.rb) |
 | Transport failure | Require a reported exit status before Specinfra builds its result. Treat a signal or unconfirmed cleanup as an error. | [SSH adapter tests](../test/ssh_backend_test.rb) and [cleanup tests](../test/converge_test.rb) |
 | Approval | Check approval before connecting, again before preview and again before applying. Rebuild each snapshot from committed blobs. | [Tests](../test/converge_test.rb) change trust and drafts while the repeated preview finishes. |
+| Recipe display | Only show operations, resource types, constrained file paths and selected attributes. Keep raw file contents and command names out of the table and history. | [Nested event and redaction tests](../test/resource_change_test.rb) |
 | Lost reply | Persist an unconfirmed entry before Apply. Never replay a request or restore a saved plan. | [Restart and storage failures](../test/apply_recovery_test.rb) |
 | Hung subprocess | Bound the pipe exchange and child exit. Discard even valid JSON on unsuccessful exit. | [Real subprocess tests](../test/client_test.rb) |
 
 The adapter depends on private hooks in Specinfra 2.95.2. When upgrading, inspect the installed SSH backend and command result defaults. Repeat the callback tests and a live template deployment. A change in the dependency's upload or command path may bypass an override without producing a syntax error.
+
+## Display and persistence follow-up
+
+For the desktop revision at `23202f2`, an Apply writes its provisional record before dispatch. If the final database update fails, Activity continues to show an unconfirmed row. Treat the row as uncertainty even when you saw the worker return successfully. A completed operation can change the host despite a local write failure. The [recovery tests](../test/apply_recovery_test.rb) check the in-memory and on-disk results.
+
+The Recipe table is a summary. A path can still reveal an application or customer name. Avoid sensitive filenames and review screenshots before sharing. Details stay in memory. History stores the summary message, outcome and elapsed time. Opening an older database adds nullable columns and preserves existing messages.
 
 ## Evidence from disposable Ubuntu guests
 
