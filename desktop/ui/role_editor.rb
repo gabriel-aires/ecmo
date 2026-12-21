@@ -6,23 +6,30 @@ module Ecmo
   class RoleEditor
     include Glimmer
 
-    def build(&replace)
+    def build(format, &replace)
       @replace = replace
-      horizontal_box {
+      @format = format
+      build_controls
+      @buttons = { add: @add, remove: @remove, up: @up, down: @down, format: @format }
+    end
+
+    def visible=(value)
+      @tools.visible = value
+    end
+
+    def build_controls
+      @tools = horizontal_box {
         stretchy false
         padded true
         @picker = combobox {
           items ['No roles']
           on_selected { update_buttons }
         }
-        @add = button('Add role') { on_clicked { edit(:add) } }
-        @remove = button('Remove') { on_clicked { edit(:remove) } }
-        @up = button('Earlier') { on_clicked { edit(:up) } }
-        @down = button('Later') { on_clicked { edit(:down) } }
-        @format = button('Format JSON') { on_clicked { edit(:format) } }
+        @add = role_button('Add role', :add)
+        @remove = role_button('Remove', :remove)
+        @up = role_button('Earlier', :up)
+        @down = role_button('Later', :down)
       }
-      @buttons = { add: @add, remove: @remove, up: @up, down: @down, format: @format }
-      @summary = label('') { stretchy false }
     end
 
     def refresh(repo, text, writable:)
@@ -30,9 +37,9 @@ module Ecmo
       @writable = writable
       populate(Array(repo&.role_names))
       @data = repo.validate_parameters(text) if repo
-      @summary.text = repo ? summary : 'Choose a host with a committed recipe.'
+      nil
     rescue Problem => e
-      @summary.text = e.message
+      e.message
     ensure
       update_buttons
     end
@@ -62,12 +69,11 @@ module Ecmo
       @picker.enabled = @writable && names.any?
     end
 
-    def summary
-      roles = @data.fetch('roles', [])
-      return 'No roles selected. Custom recipes can still run.' if roles.empty?
-
-      order = roles.join('  →  ')
-      "Role order    #{order.length > 75 ? "#{order[0, 74]}…" : order}"
+    def role_button(name, action)
+      button(name) {
+        stretchy false
+        on_clicked { edit(action) }
+      }
     end
 
     def update_buttons

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'source_listing'
+require_relative 'code_view'
 require_relative 'editor_font'
 
 module Ecmo
@@ -9,6 +9,7 @@ module Ecmo
     include Glimmer
 
     def build(&)
+      @code = CodeView.new
       tab_item('Source') {
         vertical_box {
           padded true
@@ -38,7 +39,7 @@ module Ecmo
     def code_tabs
       tab {
         tab_item('Highlight') {
-          @area = scrolling_area(600, 220) { on_draw { draw_code } }
+          @code.build
         }
         tab_item('Plain text') {
           @plain = non_wrapping_multiline_entry { read_only true }
@@ -90,18 +91,7 @@ module Ecmo
       path = @paths&.fetch(index, nil) if index >= 0
       source = path ? @repo.files.fetch(path) : 'Open or create a repository to review its committed files.'
       @plain.text = source
-      @listing = SourceListing.new(path, source, wrap: @wrap.checked?)
-      width = ((@listing.width + 7) * 11) + 25
-      @area.set_size(width.clamp(600, 32_000), ((@listing.height * 23) + 50).clamp(215, 32_000))
-      @area.redraw
-    end
-
-    def draw_code
-      rectangle(0, 0, 32_000, 32_000) { fill :white }
-      text(10, 8, 32_000) {
-        default_font family: 'Monospace', size: 11, weight: :normal, italic: :normal, stretch: :normal
-        @listing&.runs&.each { |part, ink| string(part) { color ink } }
-      }
+      @code.display(path, source, wrap: @wrap.checked?)
     end
   end
 end

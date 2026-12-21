@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'role_editor'
+require_relative 'code_view'
 require_relative 'editor_font'
 
 module Ecmo
@@ -10,20 +11,21 @@ module Ecmo
 
     def initialize(workspace)
       @workspace = workspace
+      @mode = :read
       @roles = RoleEditor.new
+      @code = CodeView.new
     end
 
     def build(&changed)
       tab_item('Parameters') {
         vertical_box {
           padded true
-          label('Edit node.json, save a draft, then commit with Git. Keep secrets out of Git.') {
-            stretchy false
-          }
-          @roles.build do |text|
+          toolbar
+          @roles.build(@format) do |text|
             @params.text = text
             changed.call
           end
+          @code.build
           @params = non_wrapping_multiline_entry { on_changed(&changed) }
           EditorFont.apply(@params)
           controls(&changed)
@@ -37,6 +39,7 @@ module Ecmo
       key = [repo, host]
       dirty = @workspace.recipe && !repo.parameters_current?(host)
       # Never replace unsaved text on a repaint, even if another editor wrote to disk.
+      @mode = :read if key != @key
       reset if key != @key || (@dirty && !dirty && !@editing)
       @dirty = dirty
       @key = key
@@ -60,10 +63,16 @@ module Ecmo
       text = @params.text
       @editing = text != @baseline
       writable = idle && !@dirty && !@workspace.recipe.nil?
-      @roles.refresh(@workspace.recipe ? @workspace.repository : nil, text, writable: writable)
+      error = update_tools(text, writable)
       @restore.enabled = idle && @editing
-      @save.enabled = writable && @editing
+      @save.enabled = writable && @editing && !error
       @params.enabled = writable || @restore.enabled?
+      update_view
+    end
+
+    def toggle(mode)
+      @mode = @mode == mode ? :read : mode
+      update_view
     end
 
     def switchable?
@@ -86,18 +95,70 @@ module Ecmo
 
     private
 
-    def controls(&changed)
+    def update_tools(text, writable)
+      repo = @workspace.recipe ? @workspace.repository : nil
+      error = @roles.refresh(repo, text, writable: writable)
+      @title.text = error || title
+      @manage.enabled = writable && repo.role_names.any?
+      @edit.enabled = !repo.nil?
+      @mode = :read if @mode == :roles && !@manage.enabled?
+      error
+    end
+
+    def toolbar
       horizontal_box {
         stretchy false
-        @restore = button('Reset editor to commit') {
-          on_clicked do
-            reset
-            changed.call
-          end
-        }
-        @save = button('Save local draft') {
-          on_clicked { changed.call(:save) }
-        }
+        padded true
+        @title = label('')
+        @manage = tool('Manage roles') { toggle(:roles) }
+        @format = tool('Format JSON') { @roles.edit(:format) }
+        @edit = tool('Edit JSON') { toggle(:edit) }
+      }
+    end
+
+    def tool(name, &)
+      button(name) {
+        stretchy false
+        on_clicked(&)
+      }
+    end
+
+    def title
+      return 'Choose a host with a committed recipe.' unless @workspace.recipe
+
+      state = if @editing
+                'Unsaved draft'
+              elsif @dirty
+                'Local file differs'
+              else
+                'Committed'
+              end
+      "node.json    ·    #{state}"
+    end
+
+    def update_view
+      editing_json = @mode == :edit
+      managing_roles = @mode == :roles
+      @edit.text = editing_json ? 'View JSON' : 'Edit JSON'
+      @manage.text = managing_roles ? 'Hide roles' : 'Manage roles'
+      @roles.visible = managing_roles
+      @format.visible = editing_json
+      @params.visible = editing_json
+      @code.visible = !editing_json
+      @code.display('node.json', @params.text) unless editing_json
+      @footer.visible = @editing || editing_json
+    end
+
+    def controls(&changed)
+      @footer = horizontal_box {
+        stretchy false
+        padded true
+        label('Commit drafts with Git. Keep secrets out of Git.')
+        @restore = tool('Reset to commit') do
+          reset
+          changed.call
+        end
+        @save = tool('Save local draft') { changed.call(:save) }
       }
     end
   end
