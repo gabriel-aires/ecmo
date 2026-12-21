@@ -54,7 +54,7 @@ class WindowTest < Minitest::Test
   def inspection_client
     client = Object.new
     def client.request(payload)
-      result = { identity: { target: payload.fetch(:host) }, health: {} }
+      result = { identity: { target: payload.fetch(:host) }, health: { memory: 82, disk: 24 } }
       return result if payload[:action] == 'inspect'
 
       row = { kind: 'directory', operation: 'Create', facts: ['Mode 0700'], path: 'backups' }
@@ -66,10 +66,13 @@ class WindowTest < Minitest::Test
   def check_preview
     plan = control(:plan)
     assert_empty plan.description
+    system = control(:system)
     %i[inspect preview apply].each do |action|
       @workspace.start(action).join
       assert @workspace.poll
       @window.render
+      assert_equal 82, system.instance_variable_get(:@ram_bar).value
+      assert_equal 24, system.instance_variable_get(:@disk_bar).value
       next if action == :inspect
 
       assert_includes plan.description, 'Mode 0700'
@@ -121,6 +124,7 @@ class WindowTest < Minitest::Test
     @workspace.select_host('birch')
     @window.render
     assert_equal 'birch', control(:entry).text
+    assert_equal 0, control(:system).instance_variable_get(:@ram_bar).value
     @workspace.close_repository
     @window.render
     refute control(:reload).enabled?

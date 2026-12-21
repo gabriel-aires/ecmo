@@ -27,9 +27,7 @@ module Ecmo
         ['Operating system', readings[:os]],
         ['System state', readings[:system]],
         ['Uptime', readings[:uptime]],
-        ['Logical processors', readings[:cpu]],
-        ['Memory used', health && "#{readings[:ram_detail]} (#{readings[:memory]}%)"],
-        ['Root disk used', health && "#{readings[:disk_detail]} (#{readings[:disk]}%)"]
+        ['Logical processors', readings[:cpu]]
       ].map { |key, value| [key, value ? value.to_s : '—'] }
     end
   end
