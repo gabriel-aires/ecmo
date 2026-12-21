@@ -75,16 +75,14 @@ module Ecmo
 
     # Only the original activity row is updated. A lost response leaves a
     # visible warning across restarts, never a queued command.
-    def finish_apply(id, message)
-      count = @runs.where(id: id, action: 'Apply', message: UNCONFIRMED).update(message: message)
+    def finish_apply(id, message, status:, duration_ms:)
+      pending = @runs.where(id: id, action: 'Apply', message: UNCONFIRMED)
+      count = pending.update(message: message, status: status, duration_ms: duration_ms)
       raise Sequel::Error, 'Missing activity entry' unless count == 1
     end
 
     def history(path, host)
-      @runs.where(path: path, host: host).reverse(:id).all.map do |run|
-        [Time.at(run.time).strftime('%m-%d %H:%M:%S'), run.action, run.recipe,
-         run.revision[0, 10], run.message]
-      end
+      @runs.where(path: path, host: host).reverse(:id).all
     end
 
     private
@@ -143,7 +141,21 @@ module Ecmo
         String :revision, null: false
         String :digest, null: false
       end
-      create_history
+      prepare_history
+    end
+
+    def prepare_history
+      @db.transaction(mode: :immediate) do
+        create_history
+        upgrade_history
+      end
+    end
+
+    # Preserve pre-1.0 history and approvals. A missing outcome stays unknown.
+    def upgrade_history
+      columns = @db.schema(:runs, reload: true).map(&:first)
+      @db.add_column(:runs, :status, String) unless columns.include?(:status)
+      @db.add_column(:runs, :duration_ms, Integer) unless columns.include?(:duration_ms)
     end
 
     def create_history
@@ -156,6 +168,8 @@ module Ecmo
         String :revision, null: false
         String :action, null: false
         String :message, null: false
+        String :status
+        Integer :duration_ms
         index %i[path host id]
       end
     end

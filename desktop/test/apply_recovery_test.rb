@@ -48,15 +48,19 @@ class ApplyRecoveryTest < Minitest::Test
     @workspace.close # deliberately lose the reply before polling
     @workspace = Ecmo::Workspace.new(client: @client)
     assert_equal Ecmo::Store::UNCONFIRMED, @workspace.message
-    assert_equal ['Apply', 'default.rb'], @workspace.events.first[1..2]
+    assert_equal 'Unconfirmed', @workspace.events.first.status
+    assert_nil @workspace.events.first.duration_ms
+    assert_equal ['Apply', 'default.rb'], @workspace.events.first.values.values_at(:action, :recipe)
     assert_equal [:inspect], @workspace.available_actions
     refute @workspace.poll
     finish(:inspect)
     finish(:preview)
     finish(:apply)
     assert_equal 2, @client.requests.count('apply')
-    assert_match(/Applied/, @workspace.events.first.last)
-    assert_equal Ecmo::Store::UNCONFIRMED, @workspace.events[3].last
+    assert_match(/Applied/, @workspace.events.first.message)
+    assert_equal %w[Applied Planned Verified Unconfirmed], @workspace.events.first(4).map(&:status)
+    assert_operator @workspace.events.first.duration_ms, :>=, 0
+    assert_equal Ecmo::Store::UNCONFIRMED, @workspace.events[3].message
   end
 
   def test_no_apply_when_activity_cannot_be_started
@@ -118,7 +122,9 @@ class ApplyRecoveryTest < Minitest::Test
     assert_equal 42, status.exitstatus
     @workspace = Ecmo::Workspace.new(client: @client)
     assert_equal Ecmo::Store::UNCONFIRMED, @workspace.message
-    assert_equal(%w[Apply Preview Inspect], @workspace.events.map { |entry| entry[1] })
+    assert_equal 'Unconfirmed', @workspace.events.first.status
+    assert_nil @workspace.events.first.duration_ms
+    assert_equal(%w[Apply Preview Inspect], @workspace.events.map(&:action))
     assert_equal [:inspect], @workspace.available_actions
     assert_empty @client.requests
   end
@@ -131,7 +137,7 @@ class ApplyRecoveryTest < Minitest::Test
 
     finish(:apply)
     assert_match(/Activity could not be saved/, @workspace.message)
-    assert_equal Ecmo::Store::UNCONFIRMED, @store.history(@path, 'cedar').first.last
+    assert_equal Ecmo::Store::UNCONFIRMED, @store.history(@path, 'cedar').first.message
     refute @workspace.enabled?(:apply)
   end
 end

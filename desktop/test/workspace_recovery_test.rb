@@ -47,7 +47,8 @@ class WorkspaceRecoveryTest < Minitest::Test
     assert_nil @workspace.open_repository(@dir)
     assert @workspace.poll
     assert_match(/Worker stopped/, @workspace.message)
-    refute_includes @workspace.events.first.last, 'sensitive'
+    assert_equal 'Failed', @workspace.events.first.status
+    refute_includes @workspace.events.first.message, 'sensitive'
     assert @workspace.enabled?(:inspect)
     refute @workspace.enabled?(:apply)
   end
