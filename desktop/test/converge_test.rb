@@ -130,7 +130,7 @@ class ConvergeTest < Minitest::Test
       handler.event(:resource_updated)
       handler.event(:resource_completed)
     end
-    assert_equal [['file', 'logs/report'], ['file', '']], handler.details
+    assert_equal(['logs/report', ''], handler.details.map { |row| row[:path] })
   end
 
   def test_disconnected_cleanup_reports_only_the_generated_path
@@ -157,7 +157,7 @@ class ConvergeTest < Minitest::Test
     preview = Ecmo::Converge.call(request, connection: @remote)
     request.merge!(action: 'apply', plan: preview.fetch(:plan))
     result = Ecmo::Converge.call(request, connection: @remote)
-    assert_equal [['execute', '']], result[:details]
+    assert_equal [{ kind: 'execute', path: '', operation: 'Run', facts: [] }], result[:details]
     refute result.key?(:plan)
     assert_equal(1, @remote.commands.count { |command| command.to_s.include?('hidden') })
   end
@@ -197,7 +197,7 @@ class ConvergeTest < Minitest::Test
     identity = perform(host: 'cedar', action: 'inspect').fetch(:identity)
     request = { host: 'cedar', action: 'preview', recipe: 'default.rb', repository: repo.identity, identity: identity }
     plan = perform(request)
-    assert_equal [['execute', '']], plan[:details]
+    assert_equal [{ kind: 'execute', path: '', operation: 'Run', facts: [] }], plan[:details]
     refute_nil plan[:plan]
     request.merge(action: 'apply', plan: plan[:plan])
   end

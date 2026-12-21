@@ -8,7 +8,7 @@ AllCops:
 
 # Glimmer binds blocks to controls. Keep its native DSL syntax.
 Style/BlockDelimiters:
-  Exclude: ['ui/libui.rb', 'ui/source_view.rb', 'ui/controls.rb', 'ui/parameter_editor.rb']
+  Exclude: ['ui/libui.rb', 'ui/source_view.rb', 'ui/controls.rb', 'ui/parameter_editor.rb', 'ui/recipe_view.rb']
 # These callbacks and commands have observable side effects.
 Naming/PredicateMethod:
   AllowedMethods: [verify, poll, run_command]
