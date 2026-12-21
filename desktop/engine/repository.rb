@@ -47,7 +47,8 @@ module Ecmo
     end
 
     def validate_parameters(text)
-      data = JSON.parse(text, allow_duplicate_key: false)
+      # Retain exact decimal literals when the editor reformats a draft.
+      data = JSON.parse(text, allow_duplicate_key: false, decimal_class: JSON::Fragment)
       raise Problem, 'Host parameters must be a JSON object.' unless data.is_a?(Hash)
       return data unless data.key?('roles')
 
