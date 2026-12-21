@@ -158,7 +158,7 @@ module Ecmo
       request = { action: action.to_s, host: host, identity: identity,
                   repository: repository&.identity, recipe: recipe, plan: @plan }
       clear_recipe_result
-      @apply_id = log_action(action, Store::UNCONFIRMED, status: 'Unconfirmed') if action == :apply
+      begin_apply if action == :apply
       @message = { inspect: 'Inspecting', preview: 'Previewing', apply: 'Applying' }.fetch(action) + " on #{host}…"
       @busy = action
       @started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)

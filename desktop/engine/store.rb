@@ -8,6 +8,7 @@ module Ecmo
   # Only local preferences and outcomes. No SSH credentials, plan tokens,
   # raw diffs, recipe bodies or authoritative host configuration.
   class Store
+    HISTORY_LIMIT = 100
     UNCONFIRMED = 'Apply unconfirmed. Check for running jobs, inspect the host and preview again.'
 
     def self.default_directory
@@ -68,8 +69,8 @@ module Ecmo
       @db.transaction do
         run = @runs.create(**outcome, path: path, host: host, time: Time.now.utc.to_i)
         scope = @runs.where(path: path, host: host)
-        scope.exclude(id: scope.reverse(:id).limit(100).select(:id)).delete
-        run.id
+        scope.exclude(id: scope.reverse(:id).limit(HISTORY_LIMIT).select(:id)).delete
+        run
       end
     end
 

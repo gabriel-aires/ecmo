@@ -45,6 +45,7 @@ class ApplyRecoveryTest < Minitest::Test
     finish(:inspect)
     finish(:preview)
     @workspace.start(:apply).join
+    assert_equal Ecmo::Store::UNCONFIRMED, @workspace.events.first.message
     @workspace.close # deliberately lose the reply before polling
     @workspace = Ecmo::Workspace.new(client: @client)
     assert_equal Ecmo::Store::UNCONFIRMED, @workspace.message
@@ -138,6 +139,7 @@ class ApplyRecoveryTest < Minitest::Test
     finish(:apply)
     assert_match(/Activity could not be saved/, @workspace.message)
     assert_equal Ecmo::Store::UNCONFIRMED, @store.history(@path, 'cedar').first.message
+    assert_equal Ecmo::Store::UNCONFIRMED, @workspace.events.first.message
     refute @workspace.enabled?(:apply)
   end
 end
