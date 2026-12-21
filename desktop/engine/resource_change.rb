@@ -15,7 +15,7 @@ module Ecmo
     end
 
     def observe(from, to, action)
-      @operations << operation(from, to, action)
+      @operations << operation(from, to, action.to_s)
       return unless FILE_TYPES.include?(@kind)
 
       @path = safe_path(to.fetch(:path, @path))
@@ -36,7 +36,7 @@ module Ecmo
       case [from[key], to[key]]
       when [false, true] then key == :installed ? 'Install' : 'Create'
       when [true, false] then key == :installed ? 'Remove' : 'Delete'
-      else ACTIONS.include?(action.to_s) ? action.to_s.capitalize : 'Update'
+      else ACTIONS.include?(action) ? action.capitalize : 'Update'
       end
     end
 
@@ -51,7 +51,8 @@ module Ecmo
     def safe_path(value)
       return '' unless FILE_TYPES.include?(@kind)
 
-      %r{\A[\w./-]{1,180}\z}.match?(value.to_s) ? value.to_s : ''
+      path = value.to_s
+      %r{\A[\w./-]{1,180}\z}.match?(path) ? path : ''
     end
   end
 end

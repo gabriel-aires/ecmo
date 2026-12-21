@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'report'
+
 module Ecmo
   # History is evidence about a past attempt. Only a fresh plan can be run.
   class ActivityView
     include Glimmer
+    include Report
 
     RECOVERY = {
       'Apply' => 'Check running jobs and partial changes on the host. Inspect and preview before retrying.',
@@ -15,38 +18,22 @@ module Ecmo
       tab_item('Activity') {
         vertical_box {
           padded true
-          @heading = label('') { stretchy false }
-          history_table
+          @heading = caption
+          @table = report(%w[Time Action Outcome Duration Recipe Commit], [140, 80, 120, 95, 135], &method(:select))
           horizontal_separator { stretchy false }
-          @message = label('') { stretchy false }
-          @guidance = label('') { stretchy false }
+          @message = caption
+          @guidance = caption
         }
       }
     end
 
     def refresh(workspace)
-      @events = workspace.events
-      @heading.text = @events.empty? ? 'No activity for this host yet.' : "Recent runs    ·    #{workspace.host}"
-      @table.cell_rows = @events.map { |event| columns(event) }
-      @table.selection = @events.empty? ? [] : 0
-      select(@events.first)
+      events = workspace.events
+      @heading.text = events.empty? ? 'No activity for this host yet.' : "Recent runs    ·    #{workspace.host}"
+      replace_rows(events)
     end
 
     private
-
-    def history_table
-      @table = table {
-        %w[Time Action Outcome Duration Recipe Commit].each { |name| text_column(name) }
-        sortable false
-        cell_rows []
-        on_selection_changed do |_, index|
-          select(@events[index]) if index.is_a?(Integer) && index >= 0
-        end
-      }
-      [140, 80, 120, 95, 135].each_with_index { |width, index|
-        ::LibUI.table_column_set_width(@table.libui, index, width)
-      }
-    end
 
     def columns(event)
       status = event.status || (event.message == Store::UNCONFIRMED ? 'Unconfirmed' : 'Recorded')
