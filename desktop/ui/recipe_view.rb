@@ -1,22 +1,25 @@
 # frozen_string_literal: true
 
+require_relative 'report'
+
 module Ecmo
   # Show only the worker's redacted resource summary. Keep verification
   # information visible beside the plan, including the full host key.
   class RecipeView
     include Glimmer
+    include Report
 
     def build
       tab_item('Recipe') {
         vertical_box {
           padded true
-          @heading = label('') { stretchy false }
-          @destination = label('') { stretchy false }
-          @key = label('') { stretchy false }
-          @commit = label('') { stretchy false }
+          @heading = caption
+          @destination = caption
+          @key = caption
+          @commit = caption
           horizontal_separator { stretchy false }
-          @summary = label('') { stretchy false }
-          resource_table
+          @summary = caption
+          @table = report(%w[Action Resource Path Details], [100, 130, 230], &method(:select))
           @details = button('Show selected change…') {
             stretchy false
             on_clicked { msg_box('Resource change', description) }
@@ -28,10 +31,7 @@ module Ecmo
     def refresh(workspace)
       show_identity(workspace)
       @summary.text = summary(workspace)
-      @rows = Array(workspace.details)
-      @table.cell_rows = @rows.map { |row| columns(row) }
-      @table.selection = @rows.empty? ? [] : 0
-      select(@rows.first)
+      replace_rows(Array(workspace.details))
     end
 
     def description
@@ -45,39 +45,31 @@ module Ecmo
     private
 
     def entry_label(workspace)
-      return 'Choose a host with a committed recipe.' unless workspace.entry_path
+      path = workspace.entry_path
+      return 'Choose a host with a committed recipe.' unless path
 
-      File.join(workspace.repository.path, workspace.entry_path)
+      File.join(workspace.repository.path, path)
     end
 
     def show_identity(workspace)
       @heading.text = entry_label(workspace)
-      @destination.text = workspace.target ? "SSH    #{workspace.target}" : 'Inspect to verify the SSH destination.'
+      target = workspace.target
+      @destination.text = target ? "SSH    #{target}" : 'Inspect to verify the SSH destination.'
       @key.text = "Host key    #{workspace.identity&.fetch(:key, nil) || '—'}"
       @commit.text = "Commit    #{workspace.repository&.revision || '—'}"
     end
 
     def summary(workspace)
-      return 'Preview changes to see the affected resources.' unless workspace.changes
-      return 'No changes needed.' if workspace.changes.empty?
+      changes = workspace.changes
+      return 'Preview changes to see the affected resources.' unless changes
+      return 'No changes needed.' if changes.empty?
 
-      "#{workspace.previewed? ? 'Planned' : 'Applied'} changes    ·    #{workspace.changes.length}"
-    end
-
-    def resource_table
-      @table = table {
-        %w[Action Resource Path Details].each { |name| text_column(name) }
-        sortable false
-        cell_rows []
-        on_selection_changed do |_, index|
-          select(@rows[index]) if index.is_a?(Integer) && index >= 0
-        end
-      }
-      [100, 130, 230].each_with_index { |width, index| ::LibUI.table_column_set_width(@table.libui, index, width) }
+      "#{workspace.previewed? ? 'Planned' : 'Applied'} changes    ·    #{changes.length}"
     end
 
     def columns(row)
-      [row.fetch(:operation), row.fetch(:kind), row[:path].empty? ? '—' : row[:path], row.fetch(:facts).join(' · ')]
+      path = row.fetch(:path)
+      [row.fetch(:operation), row.fetch(:kind), path.empty? ? '—' : path, row.fetch(:facts).join(' · ')]
     end
 
     def select(row)

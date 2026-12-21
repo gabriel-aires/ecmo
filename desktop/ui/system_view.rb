@@ -1,26 +1,23 @@
 # frozen_string_literal: true
 
+require_relative 'report'
+
 module Ecmo
   # Health is sampled once on connection, before any remote recipe work.
   class SystemView
     include Glimmer
+    include Report
 
     def build
       tab_item('System') {
         vertical_box {
           padded true
-          @heading = label('') { stretchy false }
-          @properties = table {
-            text_column('Property')
-            text_column('Value')
-            sortable false
-            cell_rows []
-          }
+          @heading = caption
+          @properties = report(%w[Property Value], [175])
           capacity
-          @next_step = label('') { stretchy false }
+          @next_step = caption
         }
       }
-      ::LibUI.table_column_set_width(@properties.libui, 0, 175)
     end
 
     def refresh(workspace, trusted:)
@@ -37,9 +34,9 @@ module Ecmo
     private
 
     def capacity
-      @memory = label('') { stretchy false }
+      @memory = caption
       @ram_bar = progress_bar { stretchy false }
-      @disk = label('') { stretchy false }
+      @disk = caption
       @disk_bar = progress_bar { stretchy false }
       horizontal_separator { stretchy false }
     end
