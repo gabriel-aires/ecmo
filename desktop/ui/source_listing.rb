@@ -7,7 +7,7 @@ module Ecmo
   # lines once, even when a token spans lines or a long line wraps.
   class SourceListing
     LANGUAGES = { '.rb' => 'ruby', '.erb' => 'erb', '.json' => 'json' }.freeze
-    LIMIT = 'Large file. See Plain text for the complete source.'
+    LIMIT = 'Large file. Open Plain text or Edit JSON for the full file.'
     INK = '#202d42'
     MUTED = '#596c80'
     PALETTE = {

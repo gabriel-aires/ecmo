@@ -4,6 +4,12 @@ require 'minitest/autorun'
 require_relative '../ui/source_listing'
 
 class SourceListingTest < Minitest::Test
+  def test_json_keys_strings_numbers_and_constants_have_distinct_colors
+    listing = Ecmo::SourceListing.new('node.json', '{"name":"café","port":443,"enabled":true}')
+    colors = listing.runs.to_h.fetch_values('"name"', '"café"', '443', 'true')
+    assert_equal 4, colors.uniq.size
+  end
+
   def test_multiline_tokens_tabs_blank_lines_and_utf8
     listing = Ecmo::SourceListing.new('a.rb', "# hello\r\n\r\n\tputs \"café\nworld\"\n")
     assert_equal "  1   # hello\n  2   \n  3       puts \"café\n  4   world\"", listing.runs.map(&:first).join

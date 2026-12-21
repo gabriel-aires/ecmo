@@ -9,6 +9,10 @@ module ParameterChecks
     roles = editor.instance_variable_get(:@roles)
     field = editor.instance_variable_get(:@params)
     original = field.text
+    refute field.visible?
+    refute editor.instance_variable_get(:@footer).visible?
+    editor.toggle(:roles)
+    assert roles.instance_variable_get(:@tools).visible?
     roles.edit(:down)
     refute editor.switchable?
     assert_equal %w[identity backups], JSON.parse(field.text)['roles']
@@ -19,12 +23,24 @@ module ParameterChecks
     roles.edit(:add)
     assert_equal %w[identity backups], JSON.parse(field.text)['roles']
     assert_equal original, @workspace.repository.parameters('cedar')
+    editor.toggle(:edit)
+    assert field.visible?
+    refute roles.instance_variable_get(:@tools).visible?
     field.text = '{"ratio":1.000000000000000001,"roles":[]}'
     @window.update_actions
     roles.edit(:format)
     assert_includes field.text, "1.000000000000000001,\n"
+    editor.toggle(:edit)
+    refute field.visible?
+    assert editor.instance_variable_get(:@footer).visible?
+    code = editor.instance_variable_get(:@code)
+    listing = code.instance_variable_get(:@listing)
+    assert_includes listing.runs.map(&:first).join, '1.000000000000000001'
+    editor.toggle(:edit)
     field.text = '{"roles":['
     @window.update_actions
+    refute editor.instance_variable_get(:@save).enabled?
+    assert_match(/syntax/, editor.instance_variable_get(:@title).text)
     refute roles.instance_variable_get(:@add).enabled?
     roles.edit(:add)
     assert_equal '{"roles":[', field.text
