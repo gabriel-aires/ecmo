@@ -185,6 +185,10 @@ module Ecmo
       true
     end
 
+    def previewed?
+      !@plan.nil?
+    end
+
     def target
       identity&.fetch(:target)
     end

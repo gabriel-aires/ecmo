@@ -4,6 +4,7 @@ require 'glimmer-dsl-libui'
 require_relative 'source_view'
 require_relative 'parameter_editor'
 require_relative 'controls'
+require_relative 'recipe_view'
 
 module Ecmo
   # Native widgets and callbacks. Workspace owns the action lifecycle.
@@ -14,6 +15,7 @@ module Ecmo
     def initialize(workspace)
       @workspace = workspace
       @source = SourceView.new
+      @plan = RecipeView.new
       @editor = ParameterEditor.new(workspace)
       @buttons = {}
       @commands = {}
@@ -81,11 +83,7 @@ module Ecmo
         hexpand true
         vexpand true
         tab_item('System') { @properties = report(%w[Property Value]) }
-        tab_item('Recipe') {
-          @details = report(%w[Property Value])
-          label('Changed resources') { stretchy false }
-          @resources = report(%w[Resource Path])
-        }
+        @plan.build
         parameter_tab
         @source.build { change { @workspace.trust } }
         tab_item('Activity') { @log = report(%w[Time Action Recipe Commit Result]) }
@@ -112,7 +110,7 @@ module Ecmo
 
     def configure_tables
       ::LibUI.table_column_set_width(@list.libui, 0, 80)
-      [@properties, @details, @resources].each { |view| ::LibUI.table_column_set_width(view.libui, 0, 165) }
+      ::LibUI.table_column_set_width(@properties.libui, 0, 165)
       [128, 68, 90, 96, 450].each_with_index { |width, index| ::LibUI.table_column_set_width(@log.libui, index, width) }
     end
 
@@ -155,7 +153,7 @@ module Ecmo
       render_repository(@workspace.repository, trusted)
       @editor.refresh
       @source.refresh(@workspace, trusted: trusted)
-      @resources.cell_rows = @workspace.details || []
+      @plan.refresh(@workspace)
       @properties.cell_rows = @workspace.properties
       @log.cell_rows = @workspace.events.map(&:dup)
       update_actions(trusted: trusted)
@@ -182,7 +180,6 @@ module Ecmo
                        end
       render_hosts(repo)
       render_selector
-      render_details(repo)
     end
 
     def render_hosts(repo)
@@ -202,17 +199,6 @@ module Ecmo
       @recipe.items = names if @recipe.items != names
       @recipe.selected = options.index(@workspace.recipe) || 0
       @recipe.enabled = available && !@workspace.busy
-    end
-
-    def render_details(repo)
-      @details.cell_rows = [
-        ['Repository', repo&.path || 'None'], ['Commit', repo&.revision || '—'],
-        ['SSH destination', @workspace.target || 'Inspect first'],
-        ['Host key', (@workspace.identity || {}).fetch(:key, '—')],
-        ['Entry point', @workspace.entry_path || 'None'],
-        ['Execution', 'Itamae over SSH as the configured user'],
-        ['Changes', Array(@workspace.changes).join(', ')]
-      ]
     end
   end
 end

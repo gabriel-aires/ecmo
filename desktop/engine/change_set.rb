@@ -3,6 +3,7 @@
 require 'itamae'
 require 'digest'
 require 'json'
+require_relative 'resource_change'
 
 module Ecmo
   # Track Itamae's resource events without returning commands or file contents.
@@ -13,16 +14,16 @@ module Ecmo
       super({})
       @changes = []
       @details = []
+      @pending = []
       @evidence = Digest::SHA256.new
     end
 
     def event(type, payload = {})
       super
+      track_resource(type, payload)
       case type
       when :resource_started, :action_started, :attribute_changed, :file_content_changed
         @evidence.update(JSON.generate([type, stable(payload)]))
-      when :resource_updated
-        record_update(resources.last)
       end
     end
 
@@ -38,17 +39,18 @@ module Ecmo
 
     private
 
-    def record_update(resource)
-      kind = resource[:resource_type].to_s
-      @changes << kind
-      @details << [kind, display_path(kind, resource[:resource_name].to_s)]
-    end
-
-    # Execute names can contain entire commands. Only show simple paths.
-    def display_path(kind, label)
-      return '' unless %w[file remote_file template directory].include?(kind)
-
-      %r{\A[\w./-]{1,180}\z}.match?(label) ? label : ''
+    # Notifications can start another resource before the parent is updated.
+    def track_resource(type, payload)
+      case type
+      when :resource_started then @pending << ResourceChange.new(payload)
+      when :attribute_changed
+        @pending.last&.observe(payload.fetch(:from), payload.fetch(:to), actions.last&.fetch(:action))
+      when :resource_updated
+        row = @pending.last.row
+        @details << row
+        @changes << row.fetch(:kind)
+      when :resource_completed, :resource_failed then @pending.pop
+      end
     end
 
     # Itamae includes callbacks in resource attributes. Their Ruby object

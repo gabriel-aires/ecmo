@@ -22,6 +22,7 @@ class WindowTest < Minitest::Test
       launch_and_inspect
       check_render_trust(store)
       check_repository_controls(path)
+      check_preview
       edit_parameters
       check_switch_and_close
     ensure
@@ -35,9 +36,28 @@ class WindowTest < Minitest::Test
   def inspection_client
     client = Object.new
     def client.request(payload)
-      { identity: { target: payload.fetch(:host) }, health: {} }
+      result = { identity: { target: payload.fetch(:host) }, health: {} }
+      return result if payload[:action] == 'inspect'
+
+      row = { kind: 'directory', operation: 'Create', facts: ['Mode 0700'], path: 'backups' }
+      result.merge(plan: 'preview', changes: ['directory'], details: [row])
     end
     client
+  end
+
+  def check_preview
+    plan = control(:plan)
+    assert_empty plan.description
+    %i[inspect preview apply].each do |action|
+      @workspace.start(action).join
+      assert @workspace.poll
+      @window.render
+      next if action == :inspect
+
+      assert_includes plan.description, 'Mode 0700'
+      assert_includes plan.description, 'backups'
+      assert_equal action == :preview, control(:buttons)[:apply].enabled?
+    end
   end
 
   def count_trust_reads(store)
