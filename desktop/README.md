@@ -6,7 +6,7 @@ Manage Ubuntu hosts one at a time from a native Ruby and Glimmer LibUI workstati
 
 Install Git at `/usr/bin/git` on Linux or macOS, or `C:\Program Files\Git\cmd\git.exe` on Windows. Windows also needs Windows PowerShell 5.1 with permission to run the private storage check. Keep your system execution policy in place.
 
-![Host inventory and live health](screenshots/libui.png)
+![Host inventory and connection snapshot](screenshots/libui.png)
 
 [Review slides (PDF)](output/pdf/ecmo-desktop-review.pdf) · [Code map and diagrams](docs/code-map.md) · [Architecture decisions](docs/adr/README.md) · [Test record](docs/validation.md) · [Build and distribution](packaging/README.md)
 
@@ -36,7 +36,15 @@ Install Git at `/usr/bin/git` on Linux or macOS, or `C:\Program Files\Git\cmd\gi
 6. In **Source**, review the entire committed tree, especially included roles, helpers and templates. **Trust this commit** allows local Ruby execution for all its hosts. Trust each new revision once. **Repository → Revoke trust** removes that decision. ECMO does not check Git signatures or pull updates.
 7. Choose a recipe, **Inspect**, then **Preview**. Check **Recipe** for the target, entry point and proposed resources. **Apply** becomes available only for a nonempty plan. Verify the result and preview again. After a timeout or unexpected result, inspect the actual host before retrying. A failed run may have made partial changes.
 
+**System** shows a snapshot taken when the connection opened, before recipe work. Choose **Inspect** to refresh. Doing so clears a pending plan.
+
+**Source** numbers the lines in the committed file. A bent arrow marks a continuation. Clear **Wrap long lines** for a wider view. Use **Plain text** to copy source or read a file that exceeds the highlighting limits.
+
 ![Reviewing committed Ruby with Rouge](screenshots/source.png)
+
+**Recipe** lists the effects reported by Itamae. Select a row and choose **Show selected change** for the path and available details. In this example the starter proposes a private directory and a file. The mode values come from the resource attributes. A dash means ECMO has no displayable path. A generic change means the events give too little information for a more specific label. Check Source for commands, templates and notifications.
+
+![Two proposed changes with paths and permissions](screenshots/recipe.png)
 
 ## Configure a host
 
@@ -55,7 +63,11 @@ roles/
   helpers.rb
 ```
 
-Use **Parameters** to edit the selected host's committed JSON. For example, this version of Birch only manages an identity file by default. The backup role remains available on demand. Staging uses a different directory and allows group access.
+In **Parameters**, choose a role and use **Add role**, **Remove**, **Earlier** or **Later**. The buttons edit the same JSON as the text editor. They reformat the draft and leave custom settings in place. Each recipe decides how to use the role list. In the starter, `default.rb` runs it in order. Selecting `backups.rb` runs that role independently.
+
+Use **Format JSON** for indentation. If the role controls become unavailable, check the validation message and fix the text. **Reset editor to commit** discards unsaved edits in the window. It leaves files on disk alone.
+
+For example, this version of Birch only manages an identity file by default. The backup role remains available on demand. Staging uses a different directory and allows group access.
 
 ```json
 {
@@ -94,6 +106,10 @@ Keep a dedicated complete clone with a regular .git directory. Use simple filena
 Use the same spelling and case for every path component. ECMO rejects ambiguous directory names, trailing periods and Windows device names on all platforms. Keep `node.json` line endings identical to the commit. Use `*.json text eol=lf` in your Git attributes when sharing checkouts across operating systems.
 
 ## Trust and recovery
+
+Select an **Activity** row for the message and recovery guidance. The duration covers dispatch through receipt by the desktop. **Recorded** identifies older history without a stored outcome. A dash means no duration was recorded. The last Preview below found no remaining work, so Apply is disabled.
+
+![Activity after applying and previewing again](screenshots/activity.png)
 
 **Apply unconfirmed** means the workstation has no final result. Check active jobs and actual application state before retrying. ECMO never replays the request. See [Recover an interrupted run](docs/recovery.md) and the [security review](docs/security-review.md).
 
