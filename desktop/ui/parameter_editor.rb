@@ -48,7 +48,7 @@ module Ecmo
     def save
       return if @workspace.busy || !@workspace.recipe
 
-      text = @params.text
+      text = draft_text
       @workspace.save_parameters(text)
       @baseline = text
     end
@@ -60,13 +60,14 @@ module Ecmo
 
     def update
       idle = !@workspace.busy
-      text = @params.text
+      text = draft_text
       @editing = text != @baseline
       writable = idle && !@dirty && !@workspace.recipe.nil?
       error = update_tools(text, writable)
       @restore.enabled = idle && @editing
       @save.enabled = writable && @editing && !error
-      @params.enabled = writable || @restore.enabled?
+      @params.enabled = idle && !@workspace.recipe.nil?
+      @params.read_only = !writable
       update_view
     end
 
@@ -94,6 +95,11 @@ module Ecmo
     end
 
     private
+
+    # LibUI returns UTF-8 bytes tagged as binary on some platforms.
+    def draft_text
+      @params.text.dup.force_encoding(Encoding::UTF_8)
+    end
 
     def update_tools(text, writable)
       repo = @workspace.recipe ? @workspace.repository : nil
@@ -136,17 +142,21 @@ module Ecmo
       "node.json    ·    #{state}"
     end
 
+    def edit_label
+      @dirty && !@editing ? 'Plain text' : 'Edit JSON'
+    end
+
     def update_view
       editing_json = @mode == :edit
       managing_roles = @mode == :roles
-      @edit.text = editing_json ? 'View JSON' : 'Edit JSON'
+      @edit.text = editing_json ? 'View JSON' : edit_label
       @manage.text = managing_roles ? 'Hide roles' : 'Manage roles'
       @roles.visible = managing_roles
-      @format.visible = editing_json
+      @format.visible = editing_json && !@dirty
       @params.visible = editing_json
       @code.visible = !editing_json
-      @code.display('node.json', @params.text) unless editing_json
-      @footer.visible = @editing || editing_json
+      @code.display('node.json', draft_text) unless editing_json
+      @footer.visible = @editing || (editing_json && !@dirty)
     end
 
     def controls(&changed)

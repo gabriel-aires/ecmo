@@ -10,11 +10,12 @@ module Ecmo
       @replace = replace
       @format = format
       build_controls
+      @order = label('') { stretchy false }
       @buttons = { add: @add, remove: @remove, up: @up, down: @down, format: @format }
     end
 
     def visible=(value)
-      @tools.visible = value
+      @tools.visible = @order.visible = value
     end
 
     def build_controls
@@ -37,8 +38,10 @@ module Ecmo
       @writable = writable
       populate(Array(repo&.role_names))
       @data = repo.validate_parameters(text) if repo
+      @order.text = role_order
       nil
     rescue Problem => e
+      @order.text = ''
       e.message
     ensure
       update_buttons
@@ -61,6 +64,13 @@ module Ecmo
     end
 
     private
+
+    def role_order
+      order = Array(@data&.fetch('roles', [])).join('  →  ')
+      return 'No roles selected.' if order.empty?
+
+      "Role order    #{order.length > 64 ? "#{order[0, 63]}…" : order}"
+    end
 
     def populate(names)
       options = names.empty? ? ['No roles'] : names

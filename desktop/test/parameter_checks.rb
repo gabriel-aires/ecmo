@@ -14,6 +14,7 @@ module ParameterChecks
     editor.toggle(:roles)
     assert roles.instance_variable_get(:@tools).visible?
     roles.edit(:down)
+    assert_includes roles.instance_variable_get(:@order).text.force_encoding('UTF-8'), 'identity  →  backups'
     refute editor.switchable?
     assert_equal %w[identity backups], JSON.parse(field.text)['roles']
     roles.edit(:up)
@@ -26,7 +27,7 @@ module ParameterChecks
     editor.toggle(:edit)
     assert field.visible?
     refute roles.instance_variable_get(:@tools).visible?
-    field.text = '{"ratio":1.000000000000000001,"roles":[]}'
+    field.text = '{"label":"café","ratio":1.000000000000000001,"roles":[]}'
     @window.update_actions
     roles.edit(:format)
     assert_includes field.text, "1.000000000000000001,\n"
@@ -36,6 +37,7 @@ module ParameterChecks
     code = editor.instance_variable_get(:@code)
     listing = code.instance_variable_get(:@listing)
     assert_includes listing.runs.map(&:first).join, '1.000000000000000001'
+    assert_includes listing.runs.map(&:first).join, 'café'
     editor.toggle(:edit)
     field.text = '{"roles":['
     @window.update_actions
@@ -60,7 +62,10 @@ module ParameterChecks
     @window.change { editor.save }
     refute editor.ready?
     assert editor.switchable?
-    refute field.enabled?
+    assert field.read_only?
+    refute editor.instance_variable_get(:@format).visible?
+    editor.toggle(:edit)
+    assert_equal 'Plain text', editor.instance_variable_get(:@edit).text
     repo = @workspace.repository
     File.write(File.join(repo.path, 'hosts/cedar/node.json'), repo.parameters('cedar'))
     @window.render
