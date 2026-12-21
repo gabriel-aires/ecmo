@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'io/wait'
 require_relative '../engine/client'
 
 class ClientTest < Minitest::Test
@@ -21,7 +22,14 @@ class ClientTest < Minitest::Test
 
   def exchange(source)
     client = Ecmo::Client.new(deadline: 1)
-    Open3.popen2(RbConfig.ruby, '-e', "STDIN.read\n#{source}") do |input, output, child|
+    # Measure the pipe exchange independently of interpreter startup under load.
+    script = "STDOUT.sync = true\nputs :ready\nSTDIN.read\n#{source}"
+    Open3.popen2(RbConfig.ruby, '--disable-gems', '-e', script) do |input, output, child|
+      unless output.wait_readable(5) && output.gets == "ready\n"
+        input.close
+        raise 'Child failed to initialize'
+      end
+
       result = client.send(:exchange, input, output, child, { action: 'inspect' })
       [result, child.pid]
     end
