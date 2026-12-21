@@ -23,6 +23,7 @@ class WindowTest < Minitest::Test
       check_render_trust(store)
       check_repository_controls(path)
       check_preview
+      check_role_tools
       edit_parameters
       check_switch_and_close
     ensure
@@ -32,6 +33,35 @@ class WindowTest < Minitest::Test
   end
 
   private
+
+  def check_role_tools
+    editor = control(:editor)
+    roles = editor.instance_variable_get(:@roles)
+    field = editor.instance_variable_get(:@params)
+    original = field.text
+    roles.edit(:down)
+    refute editor.switchable?
+    assert_equal %w[identity backups], JSON.parse(field.text)['roles']
+    roles.edit(:up)
+    assert_equal original, field.text
+    roles.edit(:remove)
+    assert_equal ['identity'], JSON.parse(field.text)['roles']
+    roles.edit(:add)
+    assert_equal %w[identity backups], JSON.parse(field.text)['roles']
+    assert_equal original, @workspace.repository.parameters('cedar')
+    field.text = '{"ratio":1.000000000000000001,"roles":[]}'
+    @window.update_actions
+    roles.edit(:format)
+    assert_includes field.text, "1.000000000000000001,\n"
+    field.text = '{"roles":['
+    @window.update_actions
+    refute roles.instance_variable_get(:@add).enabled?
+    roles.edit(:add)
+    assert_equal '{"roles":[', field.text
+    editor.reset
+    @window.update_actions
+    assert editor.ready?
+  end
 
   def inspection_client
     client = Object.new

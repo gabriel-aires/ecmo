@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'role_editor'
+require_relative 'editor_font'
+
 module Ecmo
   # Keep unsaved editor text separate from a draft already saved in the checkout.
   class ParameterEditor
@@ -7,18 +10,23 @@ module Ecmo
 
     def initialize(workspace)
       @workspace = workspace
+      @roles = RoleEditor.new
     end
 
-    def build(&)
+    def build(&changed)
       tab_item('Parameters') {
         vertical_box {
           padded true
-          @roles = label('') { stretchy false }
-          label('Edit node.json from this commit. Save a draft, then commit with Git. Keep secrets out of Git.') {
+          label('Edit node.json, save a draft, then commit with Git. Keep secrets out of Git.') {
             stretchy false
           }
-          @params = non_wrapping_multiline_entry { on_changed(&) }
-          controls(&)
+          @roles.build do |text|
+            @params.text = text
+            changed.call
+          end
+          @params = non_wrapping_multiline_entry { on_changed(&changed) }
+          EditorFont.apply(@params)
+          controls(&changed)
         }
       }
     end
@@ -32,7 +40,6 @@ module Ecmo
       reset if key != @key || (@dirty && !dirty && !@editing)
       @dirty = dirty
       @key = key
-      @roles.text = repo ? "Available roles    #{repo.role_names.join(', ')[0, 85]}" : 'Open a repository first.'
     end
 
     def save
@@ -50,11 +57,13 @@ module Ecmo
 
     def update
       idle = !@workspace.busy
-      @editing = @params.text != @baseline
-      writable = idle && !@dirty
+      text = @params.text
+      @editing = text != @baseline
+      writable = idle && !@dirty && !@workspace.recipe.nil?
+      @roles.refresh(@workspace.recipe ? @workspace.repository : nil, text, writable: writable)
       @restore.enabled = idle && @editing
       @save.enabled = writable && @editing
-      @params.enabled = (writable || (idle && @editing)) && !@workspace.recipe.nil?
+      @params.enabled = writable || @restore.enabled?
     end
 
     def switchable?
