@@ -1,8 +1,33 @@
 # ECMO Desktop
 
-Manage Ubuntu hosts one at a time from a native Ruby and Glimmer LibUI workstation app. Review a Git commit, inspect a machine over SSH, preview an Itamae recipe and apply it. There is no web service, remote agent or scheduled job. Nothing runs while the app is closed.
+Manage Ubuntu, OpenBSD and FreeBSD hosts one at a time from a native Ruby and Glimmer LibUI workstation app. Review a Git commit, inspect a machine over SSH, preview an Itamae recipe and apply it. There is no web service, remote agent or scheduled job. Nothing runs while the app is closed.
 
-**Evaluation builds.** The tested SSH journey uses a Zorin Linux x86-64 desktop with GTK 3 and two disposable Ubuntu 24.04 servers. Use dedicated unprivileged accounts. The [native build guide](packaging/native.md) also covers macOS on Apple Silicon and Intel and Windows x64. Those packages still need interactive testing. There is no signed public release yet.
+**Evaluation builds.** We tested the Linux desktop on Zorin x86-64 with GTK 3 against disposable Ubuntu and BSD servers. Use dedicated unprivileged accounts. The [native build guide](packaging/native.md) also covers macOS on Apple Silicon and Intel and Windows x64. Those packages still need interactive testing. There is no signed public release yet.
+
+## Which machines can I manage?
+
+| Managed server | What Inspect measures | Starter recipes |
+| --- | --- | --- |
+| Ubuntu 24.04 | Memory minus MemAvailable, systemd state | Directory, identity template, staging |
+| OpenBSD 8.0 | Managed pages minus free pages, including cache | Same, using native BSD file checks |
+| FreeBSD 15.2-RELEASE | VM pages minus free pages, including cache | Same, using native BSD file checks |
+
+Each snapshot also includes OS, uptime, CPU count and root disk use. A high BSD
+memory bar alone does not establish memory pressure. The system state row is
+blank on BSD because it reports systemd status.
+
+Use an SSH account with a writable home, a POSIX-compatible shell, SCP and
+the usual base commands in PATH. For example, choose `/bin/sh` for the
+deployment account on FreeBSD. Keep the workstation and host roles separate.
+The BSD systems are SSH destinations. No desktop, Ruby or agent installation is
+needed on them. We exercise amd64 guests. Custom Itamae resources, especially
+packages, services and commands, need review on each OS. ECMO never adds sudo.
+
+**Existing repository?** Compare [roles/helpers.rb](recipes/starter/roles/helpers.rb)
+with your copy before adding BSD hosts. Merge the portable checks, commit,
+reload and review. ECMO leaves existing repositories alone.
+
+## Workstation prerequisites
 
 Install Git at `/usr/bin/git` on Linux or macOS, or `C:\Program Files\Git\cmd\git.exe` on Windows. Windows also needs Windows PowerShell 5.1 with permission to run the private storage check. Keep your system execution policy in place.
 
