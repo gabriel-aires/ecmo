@@ -162,11 +162,7 @@ module Ecmo
       @message = { inspect: 'Inspecting', preview: 'Previewing', apply: 'Applying' }.fetch(action) + " on #{host}…"
       @busy = action
       @started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond)
-      Thread.new do
-        @results << @client.request(request)
-      rescue StandardError
-        @results << { error: 'Worker stopped. Inspect again to confirm the host state.' }
-      end
+      dispatch(request)
     rescue Sequel::Error
       reset
       @message = 'Nothing started. Check local storage, then inspect and preview again.'
@@ -180,9 +176,9 @@ module Ecmo
       action = busy
       @busy = nil
       reset
-      @message = result[:error] || accept_result(action, result)
-      @message = "#{message} Check host state before retrying." if action == :apply && result[:error]
-      record(action, failed: !result[:error].nil?)
+      error = result[:error]
+      accept_result(action, result) unless error
+      record(action, error)
       true
     end
 
@@ -204,10 +200,17 @@ module Ecmo
       repository_open? && !busy
     end
 
+    def dispatch(request)
+      Thread.new do
+        @results << @client.request(request)
+      rescue StandardError
+        @results << { error: 'Worker stopped. Inspect again to confirm the host state.' }
+      end
+    end
+
     def accept_result(action, result)
       @identity, @health, @changes, @details = result.values_at(:identity, :health, :changes, :details)
       @plan = result[:plan] if action == :preview
-      outcome(action)
     end
 
     def guidance

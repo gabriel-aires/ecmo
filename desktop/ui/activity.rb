@@ -12,12 +12,18 @@ module Ecmo
       events.first&.message == Store::UNCONFIRMED
     end
 
-    def outcome(action)
-      return "Verified #{target}." if action == :inspect
-      return 'No changes needed.' if changes.empty?
+    def outcome(action, error)
+      return ['Failed', "#{error} Check host state before retrying."] if error && action == :apply
+      return ['Failed', error] if error
+      return ['Verified', "Verified #{target}."] if action == :inspect
+      return ['No changes', 'No changes needed.'] if changes.empty?
 
-      summary = changes.tally.map { |type, count| "#{count} × #{type}" }.join(', ')
-      "#{action == :preview ? 'Planned' : 'Applied'} on #{host}: #{summary[0, 95]}"
+      status = action == :preview ? 'Planned' : 'Applied'
+      [status, "#{status} on #{host}: #{change_summary}"]
+    end
+
+    def change_summary
+      changes.tally.map { |type, count| "#{count} × #{type}" }.join(', ')[0, 95]
     end
 
     def log_action(action, text, **metrics)
@@ -34,17 +40,10 @@ module Ecmo
       @events = [pending, *events].first(Store::HISTORY_LIMIT)
     end
 
-    def run_status(action, failed)
-      return 'Failed' if failed
-      return 'Verified' if action == :inspect
-      return 'No changes' if changes.empty?
-
-      action == :preview ? 'Planned' : 'Applied'
-    end
-
-    def record(action, failed:)
+    def record(action, error)
+      status, @message = outcome(action, error)
       elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) - @started_at
-      metrics = { status: run_status(action, failed), duration_ms: elapsed }
+      metrics = { status: status, duration_ms: elapsed }
       if action == :apply
         @store.finish_apply(@apply_id, message, **metrics)
       else

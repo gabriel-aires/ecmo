@@ -143,21 +143,6 @@ class WorkspaceTest < Minitest::Test
     assert_nil @workspace.changes
   end
 
-  def test_a_failed_apply_clears_the_inspection_and_the_plan
-    @workspace.trust
-    finish(:inspect)
-    finish(:preview)
-    def @client.request(_request)
-      { error: 'Connection lost.', plan: 'stale', changes: ['file'] }
-    end
-    finish(:apply)
-    assert_equal 'Connection lost. Check host state before retrying.', @workspace.message
-    assert_nil @workspace.identity
-    assert_nil @workspace.changes
-    assert_equal [:inspect], @workspace.available_actions
-    assert_nil @workspace.start(:apply)
-  end
-
   def test_persistence_is_local_and_does_not_restore_a_plan
     @workspace.toggle_pin
     @workspace.trust

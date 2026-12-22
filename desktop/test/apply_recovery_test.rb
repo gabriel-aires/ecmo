@@ -40,6 +40,37 @@ class ApplyRecoveryTest < Minitest::Test
     assert @workspace.poll
   end
 
+  def test_history_and_feedback_agree_when_a_preview_finds_no_changes
+    @workspace.trust
+    finish(:inspect)
+    assert_equal 'Verified', @workspace.events.first.status
+    def @client.request(_request)
+      { identity: { target: 'user@cedar:22' }, changes: [] }
+    end
+    finish(:preview)
+    assert_equal 'No changes', @workspace.events.first.status
+    assert_equal 'No changes needed.', @workspace.message
+    assert_equal @workspace.message, @workspace.events.first.message
+    refute @workspace.enabled?(:apply)
+  end
+
+  def test_a_failed_apply_clears_the_inspection_and_the_plan
+    @workspace.trust
+    finish(:inspect)
+    finish(:preview)
+    def @client.request(_request)
+      { error: 'Connection lost.', plan: 'stale', changes: ['file'] }
+    end
+    finish(:apply)
+    assert_equal 'Connection lost. Check host state before retrying.', @workspace.message
+    assert_equal 'Failed', @workspace.events.first.status
+    assert_equal @workspace.message, @workspace.events.first.message
+    assert_nil @workspace.identity
+    assert_nil @workspace.changes
+    assert_equal [:inspect], @workspace.available_actions
+    assert_nil @workspace.start(:apply)
+  end
+
   def test_restart_after_lost_reply_shows_unconfirmed_apply_without_replay
     @workspace.trust
     finish(:inspect)
