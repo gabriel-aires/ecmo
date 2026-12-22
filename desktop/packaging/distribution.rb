@@ -50,7 +50,7 @@ module Distribution
       exe = 'ecmo-desktop.exe'
       download = artifact(WINDOWS, "ecmo-desktop/#{exe}")
       JSON.pretty_generate(
-        version: @version, description: 'Manage Ubuntu hosts over SSH with reviewed Itamae recipes',
+        version: @version, description: 'Manage Ubuntu, OpenBSD and FreeBSD hosts over SSH with Itamae',
         homepage: HOMEPAGE, license: 'MPL-2.0',
         notes: 'Requires Git for Windows installed at C:\Program Files\Git and Windows PowerShell 5.1.',
         architecture: { '64bit' => download }, extract_dir: 'ecmo-desktop',
@@ -79,7 +79,7 @@ module Distribution
         cask "ecmo-desktop" do
           version "#{@version}"
           name "ECMO Desktop"
-          desc "Manage Ubuntu hosts over SSH with reviewed Itamae recipes"
+          desc "Manage Ubuntu, OpenBSD and FreeBSD hosts over SSH with Itamae"
           homepage "#{HOMEPAGE}"
 
         #{indent(platform)}end
