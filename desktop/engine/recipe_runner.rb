@@ -7,6 +7,16 @@ module Ecmo
   class RecipeRunner
     # Reuse the exact connection whose fingerprint the operator inspected.
     class Backend < Itamae::Backend::Base
+      # Specinfra 2.95.2 inherits GNU stat for OpenBSD ownership and drops
+      # special mode bits. Its FreeBSD file queries work on both systems.
+      BSD_STAT = %i[get_file_owner_user get_file_owner_group get_file_mode].freeze
+
+      def get_command(type, *)
+        return super unless BSD_STAT.include?(type) && @backend.os_info[:family] == 'openbsd'
+
+        Specinfra::CommandFactory.new(family: 'freebsd').get(type, *)
+      end
+
       def create_specinfra_backend
         @options.fetch(:remote)
       end
