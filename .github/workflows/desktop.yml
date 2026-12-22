@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   runtime:
+    if: github.event.repository.visibility == 'public'
     strategy:
       fail-fast: false
       matrix:
