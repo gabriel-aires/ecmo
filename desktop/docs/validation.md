@@ -1,6 +1,22 @@
 # Desktop evaluation record
 
-## What ran
+## Release candidate exercises
+
+The application and packaging revision `385c348` passed [native CI](https://github.com/gabriel-aires/ecmo/actions/runs/50947340591) on Ubuntu, Windows x64 and macOS on Intel and Apple Silicon. The local Zorin 18.2 run passed 96 tests with 869 assertions and zero skips. SimpleCov measured 1,708/1,782 lines (95.84%) and 519/609 branches (85.22%). RuboCop passed all 77 files including the later restart lab. Reek reported 251 advisories (48 engine, 176 UI, 27 packaging). The nine additional findings since the preceding review cover release automation and SSH/worker limits. The previous counts below are historical.
+
+| Exercise | Observed result |
+| --- | --- |
+| [Release preparation](../packaging/signing.md) and [Linux installer](../test/linux_install.sh) | Signed the same real archive under two test versions using a temporary key. Upgrade and launch passed in a disposable home with spaces. Wrong version, tampering, a signed failing runtime and downgrade all stopped. Old launcher and state survived failed checks. |
+| Linux Homebrew | An isolated local test tap installed 0.2.0, upgraded to 0.2.1, passed both launcher checks and uninstalled. These were local file URLs and test labels on the same build. No public channel was used. |
+| [Two-host journey](../test/ssh_journey.rb) | The rebuilt package refused unknown, mismatched and revoked keys. A Git change blocked Apply. A fresh review converged each host to its own files and modes. Independent SSH checks confirmed both. |
+| [Extended recovery](../test/ssh_recovery.rb) | Before the deadline fix, the bundled runtime with the updated engine completed 40 repairs in 303 seconds after a lost reply and interrupted SCP. All stale plans stopped. Every tenth round reopened the workspace. History ended at 100 rows. Two private scratch directories remained until guest disposal. |
+| [Volume pressure](../test/storage_pressure.rb) | A dedicated 2 MiB tmpfs in Ubuntu returned ENOSPC. No Apply reached the recording client. After freeing space the database passed integrity checks and a fresh preview allowed one Apply. |
+| [Stalled preview](../test/ssh_stall.rb) | A 135-second guard delayed the initial timeout to 136.2 seconds. After changing cleanup, a 180-second guard returned a failure after 120.7 seconds with a private scratch path. Fresh inspection worked and Apply stayed disabled. |
+| [Forced restart](../test/workstation_restart.rb) | Stopped a disposable LXD workstation during simulated dispatch and started it again. One unconfirmed event, retained trust, no replay and a clean SQLite integrity check. |
+
+The evaluated Linux archive had SHA-256 `250ce7a58f4ff089bc2806edaec8fac37bad20018d60480131e5aa6572ad351b`. This identifies one local build. It carries no public publisher endorsement. Read the [release decision](security-review.md) before distributing anything.
+
+## Earlier walkthrough
 
 The Zorin Linux workstation ran the packaged CRuby 4.0.9 runtime against two disposable Ubuntu 24.04 LXD instances. Each had a dedicated non-root account. The lab obtained the host keys from the guest console and used an isolated SSH profile. The guests and temporary credentials were disposable. Use [the operator guide](../README.md) and [SSH journey](../test/ssh_journey.rb) to repeat on fresh machines.
 
@@ -35,7 +51,7 @@ The [native workflow at 87c0308](https://github.com/gabriel-aires/ecmo/actions/r
 
 Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed the actual tarball, generated and signed its Homebrew cask, then verified both. The extracted launcher passed `--check` with invalid inherited Ruby and LibUI settings. [Negative tests](../test/signature_test.rb) cover a different key, identity, version, filename and modified content. No production key was used.
 
-## Quality checks
+## Quality checks at cfae6ba
 
 The [review commands](../packaging/README.md) passed **87 tests and 816 assertions** with no skips on Zorin. SimpleCov reported 1,615 of 1,677 executable lines (96.30%) and 490 of 570 branches (85.96%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 

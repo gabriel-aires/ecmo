@@ -15,7 +15,7 @@ xvfb-run -a bundle exec ruby test/suite.rb
 bundle exec reek engine ui packaging/*.rb
 ```
 
-SimpleCov reports line and branch coverage in `build/coverage/index.html`. The suite requires 94% lines and 80% branches for the engine, UI, signature helper and manifest generator. The entry script, packaging operations, subprocess internals and example executions need separate integration checks. Run the suite on an isolated display. It creates and closes a native window. Running individual tests directly is useful for faster feedback.
+SimpleCov reports line and branch coverage in `build/coverage/index.html`. The suite requires 94% lines and 80% branches for the engine, UI, signature helper, manifest generator, release preparation and tracked application staging. The entry script, packaging operations, subprocess internals and example executions need separate integration checks. Run the suite on an isolated display. It creates and closes a native window. Running individual tests directly is useful for faster feedback.
 
 RuboCop checks Ruby and Gemfiles, excluding generated files. The configuration preserves Glimmer block binding, distinguishes callbacks from predicates and lets tests express a complete scenario. Reek is advisory and returns a nonzero exit when it finds design concerns. Review findings, especially changes in control flow and repeated calls. Avoid making an object for every widget solely to lower a count.
 

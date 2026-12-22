@@ -10,8 +10,8 @@ An operator grants ECMO access to SSH credentials, infrastructure code and appro
 
 1. [Stage](../../packaging/stage.rb) selects dependencies from the locked runtime. Each platform builder handles its own loader and launcher. CI extracts each package elsewhere so accidental dependence on the build path is easier to catch.
 2. A maintainer reviews the revision, bundled libraries, native signatures and final archive. A dedicated OpenSSH key signs the bytes in a namespace containing the version and filename. Renaming a signed package or substituting it for a different release fails verification.
-3. [Distribution](../../packaging/distribution.rb) verifies that signature against an independent allowed-signers file before generating release metadata. The maintainer signs the metadata too. Local development mode only generates file URLs.
-4. An operator who has pinned the publisher's key can [verify a download](../../packaging/signing.md) using OpenSSH before running ECMO. Package managers have their own trust rules. They do not automatically check these detached signatures.
+3. [Distribution](../../packaging/distribution.rb) verifies that signature against an independent allowed-signers file before generating release metadata. The [release helper](../../packaging/release.rb) signs the metadata too and regenerates it during verification to detect mismatched builds. Local development mode only generates file URLs.
+4. An operator who has pinned the publisher's key can [verify a download](../../packaging/signing.md) using OpenSSH before running ECMO. The [Linux installer](../../packaging/install-linux.sh) verifies its staged copy before extracting and testing it. Package managers have their own trust rules. They do not automatically check these detached signatures.
 
 ## What remains outside this decision
 
