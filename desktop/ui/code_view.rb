@@ -16,11 +16,11 @@ module Ecmo
       @area.visible = value
     end
 
-    def display(path, source, wrap: true)
-      key = [path, source, wrap]
+    def display(path, source, columns: SourceListing::WRAPPED_COLUMNS)
+      key = [path, source, columns]
       return if key == @key
 
-      @listing = SourceListing.new(path, source, wrap: wrap)
+      @listing = SourceListing.new(path, source, columns: columns)
       @key = key
       width = ((@listing.width + 7) * 10) + 25
       @area.set_size(width.clamp(600, 32_000), ((@listing.height * 23) + 50).clamp(215, 32_000))
