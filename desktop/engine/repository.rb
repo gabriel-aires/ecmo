@@ -121,6 +121,7 @@ module Ecmo
     end
 
     def check_draft(relative, text)
+      Git.check_paths(files.keys + [relative]) unless files.key?(relative)
       Git.check_size(files.except(relative).values.map(&:bytesize) << text.bytesize)
       Git.check_text(text)
       validate_parameters(text)

@@ -12,17 +12,20 @@ module Ecmo
     Entry = Data.define(:path, :id, :size)
     MAX_FILES = 512
     MAX_BYTES = 2 * 1024 * 1024
-    WINDOWS_GIT = 'C:/Program Files/Git/cmd/git.exe'
+    EXECUTABLE = Gem.win_platform? ? 'C:/Program Files/Git/cmd/git.exe' : '/usr/bin/git'
 
     module_function
 
-    def run(dir, *, input: '', env: {})
-      executable = Gem.win_platform? ? WINDOWS_GIT : '/usr/bin/git'
-      clean = { 'PATH' => File.dirname(executable), 'LC_ALL' => 'C', 'GIT_CONFIG_NOSYSTEM' => '1',
+    def environment
+      clean = { 'PATH' => File.dirname(EXECUTABLE), 'LC_ALL' => 'C', 'GIT_CONFIG_NOSYSTEM' => '1',
                 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_TERMINAL_PROMPT' => '0',
                 'GIT_ALLOW_PROTOCOL' => '', 'GIT_NO_REPLACE_OBJECTS' => '1' }
       clean.merge!(ENV.slice('SystemRoot', 'TEMP', 'TMP')) if Gem.win_platform?
-      data, _, status = Open3.capture3(clean.merge(env), executable, '-c', 'core.hooksPath=/dev/null',
+      clean
+    end
+
+    def run(dir, *, input: '', env: {})
+      data, _, status = Open3.capture3(environment.merge(env), EXECUTABLE, '-c', 'core.hooksPath=/dev/null',
                                        '-c', 'core.autocrlf=false', '-C', dir, *,
                                        unsetenv_others: true, stdin_data: input, binmode: true)
       raise Problem, 'Cannot read Git data. Use a complete local clone with a committed HEAD.' unless status.success?
@@ -63,15 +66,15 @@ module Ecmo
     # two distinct host trees even if their leaf filenames never collide.
     def check_paths(paths)
       seen = {}
-      paths.each do |path|
-        parent = ''
-        path.split('/').each do |part|
-          current = "#{parent}/#{part}"
-          original = seen[current.downcase] ||= current
-          raise Problem, 'Use consistent filename casing in this repository.' if original != current
+      paths.each { |path| check_path_components(path, seen) }
+    end
 
-          parent = current
-        end
+    def check_path_components(path, seen)
+      prefix = ''
+      path.split('/').each do |part|
+        prefix = "#{prefix}/#{part}"
+        original = seen[prefix.downcase] ||= prefix
+        raise Problem, 'Use consistent filename casing in this repository.' if original != prefix
       end
     end
 

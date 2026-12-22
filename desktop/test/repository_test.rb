@@ -80,6 +80,18 @@ class RepositoryTest < Minitest::Test
     assert_equal '{}', File.read(File.join(@path, 'hosts/pine/node.json'))
   end
 
+  def test_first_draft_cannot_introduce_a_case_collision
+    other = 'hosts/oak/Node.json'
+    Ecmo::Git.run(@path, 'mv', 'hosts/oak/node.json', other)
+    commit
+    repo = Ecmo::Repository.new(@path)
+
+    error = assert_raises(Ecmo::Problem) { repo.save_parameters('oak', '{}') }
+    assert_match(/casing/, error.message)
+    assert_equal @repo.parameters('oak'), File.read(File.join(@path, other))
+    assert_empty Ecmo::Git.run(@path, 'status', '--porcelain')
+  end
+
   def test_draft_must_also_be_reviewable_text
     assert_raises(Ecmo::Problem) { @repo.save_parameters('oak', JSON.generate(label: "a\u202eb")) }
     assert @repo.parameters_current?('oak')
