@@ -32,6 +32,22 @@ def check_guest(workspace, command)
   end
 end
 
+# A failed preview clears the identity. Reinspect and check the fingerprint
+# before touching the fixture, even though the SSH profile is disposable.
+def reject_link(workspace, create, cleanup)
+  identity = workspace.identity
+  check_guest(workspace, create)
+  workspace.start(:preview).join
+  workspace.poll
+  raise 'Expected the starter guard to fail' unless workspace.message.include?('Itamae failed')
+  raise 'Failed preview left an applicable plan' unless workspace.available_actions == [:inspect]
+
+  step(workspace, :inspect)
+  raise 'Guest changed after the refusal' unless identity == workspace.identity
+
+  check_guest(workspace, cleanup)
+end
+
 Dir.mktmpdir('ecmo-bsd-') do |dir|
   ENV['ECMO_DATA_DIR'] = File.join(dir, 'state')
   path = File.join(dir, 'infra')
@@ -45,6 +61,9 @@ Dir.mktmpdir('ecmo-bsd-') do |dir|
     raise 'Missing inventory' unless workspace.health.values_at(:memory, :disk).all? { |n| n.between?(1, 100) }
 
     converge(workspace)
+    reject_link(workspace, 'ln ecmo-host.txt ecmo-second', 'test -f ecmo-second && rm ecmo-second')
+    reject_link(workspace, 'mv ecmo-host.txt ecmo-saved && ln -s ecmo-saved ecmo-host.txt',
+                'test -L ecmo-host.txt && rm ecmo-host.txt && mv ecmo-saved ecmo-host.txt')
     check_guest(workspace, 'test ! -e ecmo-staging && chmod 750 ecmo-backups')
     converge(workspace)
     workspace.choose('staging.rb')
@@ -55,7 +74,8 @@ Dir.mktmpdir('ecmo-bsd-') do |dir|
       test "$(stat -f %Mp%Lp ecmo-host.txt)" = 0600
       test "$(stat -f %Mp%Lp ecmo-backups)" = 0700
       test "$(stat -f %Mp%Lp ecmo-staging)" = 0700
-      test -z "$(find /tmp -name 'ecmo.*' -user deploy -print)"
+      set -- /tmp/ecmo.*
+      test ! -e "$1" && test ! -L "$1"
     SH
   ensure
     workspace.close
