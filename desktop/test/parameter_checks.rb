@@ -29,7 +29,10 @@ module ParameterChecks
     refute roles.instance_variable_get(:@tools).visible?
     field.text = '{"label":"café","ratio":1.000000000000000001,"roles":[]}'
     @window.update_actions
-    roles.edit(:format)
+    editor.format_json
+    refute JSON.parse(field.text).key?('settings')
+    roles.edit(:add)
+    assert_equal ['backups'], JSON.parse(field.text)['roles']
     assert_includes field.text, "1.000000000000000001,\n"
     editor.toggle(:edit)
     refute field.visible?
@@ -43,7 +46,8 @@ module ParameterChecks
     @window.update_actions
     refute editor.instance_variable_get(:@save).enabled?
     assert_match(/syntax/, editor.instance_variable_get(:@title).text)
-    refute roles.instance_variable_get(:@add).enabled?
+    refute roles.instance_variable_get(:@buttons).values.any?(&:enabled?)
+    editor.format_json
     roles.edit(:add)
     assert_equal '{"roles":[', field.text
     editor.reset
