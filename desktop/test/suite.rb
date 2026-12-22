@@ -10,6 +10,7 @@ SimpleCov.start do
   cover 'packaging/distribution.rb'
   cover 'packaging/signature.rb'
   cover 'packaging/release.rb'
+  cover 'packaging/application_files.rb'
   skip '/test/'
   skip '/build/'
 end
