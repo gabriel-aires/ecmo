@@ -12,10 +12,26 @@ module Ecmo
     def initialize(session, user, host)
       super(ssh: session, ssh_options: { user: user }, host: host, disable_sudo: true, ssh_without_env: true)
       set_config(:scp, Net::SCP.new(session))
-      self.stdout_handler = self.stderr_handler = method(:count_output)
+      self.stdout_handler = self.stderr_handler = nil
+    end
+
+    # Itamae installs fresh logging callbacks before every command.
+    def stdout_handler=(handler)
+      super(bounded(handler))
+    end
+
+    def stderr_handler=(handler)
+      super(bounded(handler))
     end
 
     private
+
+    def bounded(handler)
+      lambda do |chunk|
+        count_output(chunk)
+        handler&.call(chunk)
+      end
+    end
 
     # Specinfra invokes these callbacks while accumulating each command's
     # output. Stop reading both streams once their shared budget is spent.
