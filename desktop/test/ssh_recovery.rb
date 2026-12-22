@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Opt-in, disposable Ubuntu account only. Run outside the offline test suite.
+# Opt-in, disposable account only. Run outside the offline test suite.
 require 'tmpdir'
 require_relative '../ui/workspace'
 require_relative '../engine/worker'
@@ -76,7 +76,7 @@ class RecoveryLab
     @client = Ecmo::Client.new
   end
 
-  def run(path, rounds)
+  def run(path, count)
     prepare(path)
     @ui = Ecmo::Workspace.new(@host, client: self)
     @ui.open_repository(path)
@@ -90,13 +90,7 @@ class RecoveryLab
     raise 'Restart retained a plan' unless @ui.available_actions == [:inspect]
 
     recover
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    rounds.times do |index|
-      repair(index + 1)
-      verify_restart if ((index + 1) % 10).zero?
-    end
-    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-    puts "Completed #{rounds} rounds in #{elapsed.round}s with #{@ui.events.size} activity rows"
+    exercise_repairs(count)
   ensure
     @ui&.close
   end
@@ -108,6 +102,21 @@ class RecoveryLab
   end
 
   private
+
+  def exercise_repairs(count)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    rounds = 0
+    loop do
+      rounds += 1
+      repair(rounds)
+      verify_restart if (rounds % 10).zero?
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      next unless count == 'soak' ? elapsed >= 7200 : rounds == count.to_i
+
+      puts "Completed #{rounds} rounds in #{elapsed.round}s with #{@ui.events.size} activity rows"
+      break
+    end
+  end
 
   def verify_restart
     before = @ui.events.map(&:id)
@@ -168,7 +177,7 @@ class RecoveryLab
     step(:apply, failed: true)
     raise 'Expected changed plan' unless @ui.message.include?('plan changed')
 
-    check('test "$(stat -c %a ecmo-recovery)" = 750')
+    check_mode('0750')
     step(:inspect)
     step(:preview)
     step(:apply)
@@ -177,9 +186,20 @@ class RecoveryLab
   end
 
   def verify
-    check('test "$(stat -c %a ecmo-recovery)" = 700 && test "$(wc -c < ecmo-recovery/finished)" = 98304')
+    check_mode('0700')
+    check('test "$(wc -c < ecmo-recovery/finished)" -eq 98304')
     step(:preview)
     raise 'Unexpected changes' if @ui.enabled?(:apply)
+  end
+
+  def check_mode(mode)
+    check(<<~SH)
+      case "$(uname -s)" in
+        Linux) test "0$(stat -c %a ecmo-recovery)" = #{mode} ;;
+        OpenBSD|FreeBSD) test "$(stat -f %Mp%Lp ecmo-recovery)" = #{mode} ;;
+        *) exit 1 ;;
+      esac
+    SH
   end
 
   def check(command)
@@ -201,11 +221,12 @@ class RecoveryLab
 end
 
 host, count = ARGV
-abort 'Use ECMO_DISPOSABLE_LAB=yes with one disposable alias and 1–100 rounds.' unless
+abort 'Use ECMO_DISPOSABLE_LAB=yes with one disposable alias and 1–100 rounds or soak.' unless
   ENV['ECMO_DISPOSABLE_LAB'] == 'yes' && ARGV.size == 2 && Ecmo::Git.portable_name?(host) &&
-  /\A(?:[1-9]\d?|100)\z/.match?(count)
+  /\A(?:[1-9]\d?|100|soak)\z/.match?(count)
+$stdout.sync = true
 Itamae.logger = Logger.new(File::NULL)
 Dir.mktmpdir('ecmo-recovery-') do |dir|
   ENV['ECMO_DATA_DIR'] = File.join(dir, 'state')
-  RecoveryLab.new(host).run(File.join(dir, 'infra'), count.to_i)
+  RecoveryLab.new(host).run(File.join(dir, 'infra'), count)
 end

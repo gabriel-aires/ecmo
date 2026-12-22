@@ -31,6 +31,23 @@ ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/ssh_recovery.rb cedar 10
 
 The [lab](../test/ssh_recovery.rb) disconnects an actual SSH session after a guarded command succeeds. It then places an original file at the destination and interrupts a replacement during SCP staging. Both faulted applies run in the test process. The lab verifies that the original text survived. Every tenth repair reopens the workspace, checks the retained row IDs and approval, and requires a fresh inspection. Every reply must stay within the 100-row history limit. The reopened workspace uses the normal worker. It should propose only the unfinished file. Each subsequent round changes directory permissions twice, checks that the stale plan leaves the second change intact, then repairs and verifies the mode. Choose 1–100 rounds. Use a fresh guest for each run.
 
+### Two-hour endurance test
+
+Use a fresh disposable account on Ubuntu, OpenBSD or FreeBSD with the same
+isolated SSH profile as above. The test uses the workstation bundle and the
+real SSH transport. Keep the desktop and guest awake for the whole run.
+
+```sh
+ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/ssh_recovery.rb cedar soak
+```
+
+The timer starts after the initial interruption and recovery exercises. The
+test completes the first full repair round that reaches two hours. Every tenth
+round reopens the workspace and checks the saved activity IDs, trust and loss
+of the old plan. Expect a completion line with elapsed seconds, round count and
+at most 100 history rows. A partial log is insufficient evidence. This is an
+opt-in local exercise outside the normal CI jobs.
+
 ### A lost connection during Apply
 
 The [BSD lab](../test/bsd/guest.sh) also tests a real network interruption.
