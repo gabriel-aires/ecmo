@@ -44,7 +44,6 @@ module Ecmo
         on_closing { false unless @editor.switchable? }
         vertical_box {
           padded true
-          repository_bar
           toolbar
           browser
           horizontal_separator { stretchy false }
@@ -80,18 +79,19 @@ module Ecmo
     end
 
     def tabs
-      tab {
+      pane = tab {
         left 1
         xspan 2
         top 0
         hexpand true
         vexpand true
         @system.build
-        @plan.build
+        @plan.build { recipe_controls }
         parameter_tab
         @source.build { change { @workspace.trust } }
         @history.build
       }
+      ::LibUI.tab_num_pages(pane.libui).times { |index| ::LibUI.tab_set_margined(pane.libui, index, 1) }
     end
 
     def parameter_tab
@@ -121,7 +121,9 @@ module Ecmo
       @buttons.each do |key, widget|
         widget.enabled = @commands[key].enabled = actions.include?(key)
       end
-      @status.text = @editor.status
+      status = @editor.status
+      @status.text = status
+      @history.status = status
     end
 
     def update_navigation
@@ -167,11 +169,10 @@ module Ecmo
 
     def render_repository(repo, trusted)
       trust = trusted ? 'Trusted' : 'Review in Source'
-      @revision.text = if repo
-                         "#{File.basename(repo.path)}    #{repo.revision[0, 12]}    #{trust}"
-                       else
-                         'Enter SSH aliases separated by commas, then choose New repo or open a clone.'
-                       end
+      @new.visible = @open.visible = repo.nil?
+      @reload.visible = !repo.nil?
+      name = File.basename(repo.path) if repo
+      @revision.text = repo ? "#{name[0, 30]}    ·    #{repo.revision[0, 10]}    ·    #{trust}" : 'Git'
       render_hosts(repo)
       render_selector
     end
@@ -181,7 +182,7 @@ module Ecmo
       rows = hosts.map { |name|
         [@workspace.pinned?(name) ? "★ #{name}" : name, repo ? repo.recipes(name).size.to_s : '—']
       }
-      @list.cell_rows = rows if @list.cell_rows != rows
+      Report.replace(@list, rows) if @list.cell_rows != rows
       index = hosts.index(@workspace.host)
       @list.selection = index || [] if @list.selection != index
     end

@@ -6,9 +6,9 @@ module Ecmo
     HELP = <<~TEXT
       1. Configure non-root SSH aliases and verify host keys outside ECMO.
       2. Open a local Git clone, or enter aliases separated by commas
-          and choose New repo to initialize an empty folder.
+          and choose Repository → Initialize empty folder.
       3. Read the committed files in Source. Only trust reviewed Ruby.
-      4. Select a host, inspect it, then preview and apply one recipe.
+      4. Inspect the host. Open Recipe to preview and apply changes.
 
       Commit edits with Git and reload. Only committed content runs.
       Preview evaluates local Ruby and may run remote guards.
@@ -45,15 +45,11 @@ module Ecmo
       @commands[key] = menu_item(caption) { on_clicked { perform(key) } }
     end
 
-    def repository_bar
-      horizontal_box {
-        padded true
-        stretchy false
-        @new = compact_button('New repo…') { create_repository }
-        @open = compact_button('Open…') { open_repository }
-        @reload = compact_button('Reload') { reload_repository }
-        @revision = label('')
-      }
+    def repository_controls
+      @revision = label('') { stretchy false }
+      @new = compact_button('New repo…') { create_repository }
+      @open = compact_button('Open…') { open_repository }
+      @reload = compact_button('Reload') { reload_repository }
     end
 
     def compact_button(caption, &)
@@ -94,11 +90,15 @@ module Ecmo
           end
         }
         action_button(:inspect)
-        label('Recipe') { stretchy false }
-        recipe_selector
-        action_button(:preview)
-        action_button(:apply)
+        vertical_separator { stretchy false }
+        repository_controls
       }
+    end
+
+    def recipe_controls
+      recipe_selector
+      action_button(:preview)
+      action_button(:apply)
     end
 
     def recipe_selector

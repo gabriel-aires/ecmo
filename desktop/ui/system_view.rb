@@ -12,33 +12,58 @@ module Ecmo
       tab_item('System') {
         vertical_box {
           padded true
-          @heading = caption
-          @properties = report(%w[Property Value], [175])
+          @intro = label('')
           capacity
+          @properties = report(%w[Property Value], [175])
           @next_step = caption
         }
       }
     end
 
     def refresh(workspace, trusted:)
-      values = workspace.health || {}
+      sampled = !workspace.health.nil?
+      @intro.visible = !sampled
+      @intro.text = introduction(workspace) unless sampled
+      @meters.visible = @properties.visible = sampled
+      update_readings(workspace.health || {})
       @properties.cell_rows = workspace.properties
-      @heading.text = heading(workspace)
-      @memory.text = reading('Memory', values[:memory], values[:ram_detail])
-      @disk.text = reading('Root disk', values[:disk], values[:disk_detail])
-      @ram_bar.value = values.fetch(:memory, 0)
-      @disk_bar.value = values.fetch(:disk, 0)
       @next_step.text = guidance(workspace, trusted)
     end
 
     private
 
+    def update_readings(values)
+      @memory.text = reading('Memory', values[:memory], values[:ram_detail])
+      @disk.text = reading('Root disk', values[:disk], values[:disk_detail])
+      @ram_bar.value = values.fetch(:memory, 0)
+      @disk_bar.value = values.fetch(:disk, 0)
+    end
+
+    def introduction(workspace)
+      return 'Reading host information…' if workspace.busy
+      if workspace.repository
+        return "Host inspection\n\nUse Inspect to verify the SSH destination and read memory, disk and uptime.\n" \
+               'Inspection leaves the host configuration unchanged.'
+      end
+
+      "Connect a server\n\nChoose a host or type an alias from your SSH config, then choose Inspect.\n" \
+        "Verify the host key independently before the first connection.\n\n" \
+        "Manage recipes\n\nOpen a local Git clone, or enter aliases separated by commas and choose New repo."
+    end
+
     def capacity
-      @memory = caption
-      @ram_bar = progress_bar { stretchy false }
-      @disk = caption
-      @disk_bar = progress_bar { stretchy false }
-      horizontal_separator { stretchy false }
+      @meters = horizontal_box {
+        stretchy false
+        padded true
+        vertical_box {
+          @memory = caption
+          @ram_bar = progress_bar { stretchy false }
+        }
+        vertical_box {
+          @disk = caption
+          @disk_bar = progress_bar { stretchy false }
+        }
+      }
     end
 
     def reading(name, percent, detail)
@@ -47,21 +72,14 @@ module Ecmo
       "#{name}    #{percent}% used    ·    #{detail}"
     end
 
-    def heading(workspace)
-      return 'Host overview' unless workspace.health
-
-      "Connection snapshot    ·    #{workspace.host}    ·    Choose Inspect to refresh."
-    end
-
     def guidance(workspace, trusted)
-      return 'Enter the SSH alias from your local configuration.' if workspace.host.empty?
-      return 'Choose Inspect to verify the destination and read host capacity.' unless workspace.health
-      return 'Open or create a Git repository to manage recipes.' unless workspace.repository
+      return 'See Help → Getting started for setup instructions.' unless workspace.health
+      return 'Open or create a repository to manage recipes.' unless workspace.repository
       return 'Choose Host → Add to repository to create a draft for this alias.' unless workspace.recipe
       return 'Review the commit in Source before trusting recipes.' unless trusted
-      return 'Review the planned changes in Recipe before applying.' if workspace.previewed?
+      return 'Open Recipe to review the plan before applying.' if workspace.previewed?
 
-      'Choose a recipe and preview its changes. Preview runs Ruby on this computer.'
+      'Open Recipe to preview changes. Inspect refreshes the snapshot.'
     end
   end
 end

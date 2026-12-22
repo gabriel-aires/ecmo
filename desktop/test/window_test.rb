@@ -48,13 +48,14 @@ class WindowTest < Minitest::Test
     assert_equal ['Failed', '1.52 s'], rows.first[2..3]
     assert_equal(%w[Failed Applied Planned Verified Verified], rows.map { |row| row[2] })
     assert_match(/partial changes/, view.instance_variable_get(:@guidance).text)
+    assert view.instance_variable_get(:@guidance).visible?
     refute control(:buttons)[:apply].enabled?
   end
 
   def inspection_client
     client = Object.new
     def client.request(payload)
-      result = { identity: { target: payload.fetch(:host) }, health: { memory: 82, disk: 24 } }
+      result = { identity: { target: payload.fetch(:host), key: 'example-key' }, health: { memory: 82, disk: 24 } }
       return result if payload[:action] == 'inspect'
 
       row = { kind: 'directory', operation: 'Create', facts: ['Mode 0700'], path: 'backups' }
@@ -71,6 +72,11 @@ class WindowTest < Minitest::Test
       @workspace.start(action).join
       assert @workspace.poll
       @window.render
+      assert_includes plan.target_details, 'example-key'
+      assert_includes plan.target_details, @workspace.repository.revision
+      assert_includes plan.target_details, 'hosts/cedar/default.rb'
+      refute control(:history).instance_variable_get(:@guidance).visible?
+      refute control(:history).instance_variable_get(:@details).visible?
       assert_equal 82, system.instance_variable_get(:@ram_bar).value
       assert_equal 24, system.instance_variable_get(:@disk_bar).value
       next if action == :inspect
@@ -109,7 +115,14 @@ class WindowTest < Minitest::Test
     assert_equal 'default.rb', control(:recipe).selected_item
     assert_equal 2, control(:list).cell_rows.size
     refute control(:buttons)[:preview].enabled?
-    assert control(:source).instance_variable_get(:@plain).text.include?('include_recipe')
+    refute control(:new).visible?
+    assert control(:reload).visible?
+    source = control(:source)
+    source.show_plain(true)
+    assert source.instance_variable_get(:@plain).visible?
+    assert_includes source.instance_variable_get(:@plain).text, 'include_recipe'
+    source.show_plain(false)
+    refute source.instance_variable_get(:@plain).visible?
     def @window.open_folder
       @workspace.repository.path
     end
@@ -124,10 +137,17 @@ class WindowTest < Minitest::Test
     @workspace.select_host('birch')
     @window.render
     assert_equal 'birch', control(:entry).text
+    assert_empty control(:history).instance_variable_get(:@table).cell_rows
+    assert control(:system).instance_variable_get(:@intro).visible?
+    refute control(:system).instance_variable_get(:@meters).visible?
     assert_equal 0, control(:system).instance_variable_get(:@ram_bar).value
     @workspace.close_repository
     @window.render
     refute control(:reload).enabled?
+    refute control(:reload).visible?
+    assert control(:new).visible?
+    assert control(:open).visible?
+    refute_includes control(:plan).target_details, 'example-key'
     refute control(:add).enabled?
     refute control(:revoke).enabled?
     refute control(:source).instance_variable_get(:@consent).enabled?
@@ -139,6 +159,7 @@ class WindowTest < Minitest::Test
     reads = store.trust_reads
     @window.render
     assert_equal reads + 1, store.trust_reads
+    refute control(:source).instance_variable_get(:@approval).visible?
     assert control(:buttons)[:preview].enabled?
     refute control(:commands)[:apply].enabled?
     store.revoke(@workspace.repository.path)
@@ -146,6 +167,7 @@ class WindowTest < Minitest::Test
     @window.render
     refute control(:commands)[:preview].enabled?
     assert control(:source).instance_variable_get(:@consent).enabled?
+    assert control(:source).instance_variable_get(:@approval).visible?
   end
 
   def control(name)
