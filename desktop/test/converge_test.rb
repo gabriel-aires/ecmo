@@ -228,3 +228,34 @@ class ConvergeTest < Minitest::Test
     store&.close
   end
 end
+
+class RecipeRunnerTest < Minitest::Test
+  def setup
+    @remote = ConvergeTest::Remote.new
+  end
+
+  def test_deadline_never_starts_another_command_on_the_busy_session
+    commands_at_timeout = nil
+    error = assert_raises(Ecmo::Connection::Deadline) do
+      Ecmo::RecipeRunner.open(@remote, preview: true) do
+        commands_at_timeout = @remote.commands.dup
+        raise Ecmo::Connection::Deadline, 'private details'
+      end
+    end
+    assert_equal commands_at_timeout, @remote.commands
+    assert_includes error.message, @remote.commands.first.last
+    refute_includes error.message, 'private details'
+  end
+
+  def test_deadline_during_cleanup_preserves_the_path_and_aborts_the_session
+    def @remote.run_command(_command)
+      raise Ecmo::Connection::Deadline, 'private details'
+    end
+
+    error = assert_raises(Ecmo::Connection::Deadline) do
+      Ecmo::RecipeRunner.clean_up(@remote, '/tmp/ecmo.example')
+    end
+    assert_includes error.message, '/tmp/ecmo.example'
+    refute_includes error.message, 'private details'
+  end
+end

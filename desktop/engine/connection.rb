@@ -10,6 +10,9 @@ require_relative 'ssh_backend'
 module Ecmo
   # Open a verified SSH session with a dedicated non-root identity.
   class Connection
+    # Raise inside the SSH block so a deadline can interrupt cleanup too.
+    class Deadline < Timeout::Error; end
+
     # Record the fingerprint only after the standard known-hosts check.
     class VerifiedKey < Net::SSH::Verifiers::Always
       attr_reader :fingerprint
@@ -45,15 +48,20 @@ module Ecmo
 
     def open
       verifier = VerifiedKey.new
-      Timeout.timeout(120) do
+      Timeout.timeout(120, Deadline, 'SSH timed out. Inspect the host before retrying.') do
         Net::SSH.start(@host, @user, **@options, verify_host_key: verifier) do |ssh|
           key = verifier.fingerprint
           raise Problem, 'SSH host verification did not return a fingerprint.' unless key
 
           backend = verified_backend(ssh)
           yield backend, "#{@user}@#{@host}:#{@options.fetch(:port, 22)}", key
+        rescue Deadline
+          ssh.shutdown! unless ssh.closed?
+          raise
         end
       end
+    rescue Deadline => e
+      raise Problem, e.message
     end
 
     private
