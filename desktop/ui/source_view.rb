@@ -14,7 +14,10 @@ module Ecmo
         vertical_box {
           padded true
           file_picker
-          code_tabs
+          @code.build
+          @plain = non_wrapping_multiline_entry { read_only true }
+          EditorFont.apply(@plain)
+          show_plain(false)
           consent_controls(&)
         }
       }
@@ -24,38 +27,44 @@ module Ecmo
       horizontal_box {
         stretchy false
         padded true
-        @files = combobox {
-          items ['Open a repository']
-          on_selected { display unless @updating }
-        }
+        file_selector
         @wrap = checkbox('Wrap long lines') {
           stretchy false
           checked true
           on_toggled { display }
         }
+        @toggle = button('Plain text') {
+          stretchy false
+          on_clicked { show_plain(!@plain.visible?) }
+        }
       }
     end
 
-    def code_tabs
-      tab {
-        tab_item('Highlight') {
-          @code.build
-        }
-        tab_item('Plain text') {
-          @plain = non_wrapping_multiline_entry { read_only true }
-          EditorFont.apply(@plain)
-        }
+    def file_selector
+      @files = combobox {
+        items ['Open a repository']
+        on_selected { display unless @updating }
       }
+    end
+
+    def show_plain(visible)
+      @plain.visible = visible
+      @code.visible = !visible
+      @wrap.enabled = !visible
+      @toggle.text = visible ? 'Highlight' : 'Plain text'
     end
 
     def consent_controls
-      @consent = checkbox('I trust this commit to run Ruby on my computer and commands on the host.') {
+      @approval = horizontal_box {
         stretchy false
-        on_toggled { @trust.enabled = consented? }
-      }
-      @trust = button('Trust this commit') {
-        stretchy false
-        on_clicked { yield if consented? }
+        padded true
+        @consent = checkbox('I trust this commit to run local Ruby and remote commands.') {
+          on_toggled { @trust.enabled = consented? }
+        }
+        @trust = button('Trust this commit') {
+          stretchy false
+          on_clicked { yield if consented? }
+        }
       }
     end
 
@@ -64,7 +73,7 @@ module Ecmo
       @consent.checked = false
       @consent.enabled = !trusted && !workspace.busy && workspace.repository_open?
       @trust.enabled = false
-      @trust.text = trusted ? 'Commit trusted' : 'Trust this commit'
+      @approval.visible = workspace.repository_open? && !trusted
     end
 
     private

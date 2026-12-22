@@ -4,6 +4,15 @@ module Ecmo
   # Keep table order aligned with its backing records. Glimmer can emit
   # selection callbacks while a model is being replaced or deselected.
   module Report
+    # Glimmer 0.13.1 notifies GTK of changes before deletions. Clear outgoing
+    # rows while their indexes still exist so accessibility can read them.
+    def self.replace(table, rows)
+      table.selection = [] if table.selection
+      removed = table.cell_rows.length - rows.length
+      table.cell_rows = rows + Array.new(removed) if removed.positive?
+      table.cell_rows = rows
+    end
+
     private
 
     def caption
@@ -26,9 +35,11 @@ module Ecmo
     end
 
     def replace_rows(records)
+      return if records == @records
+
       @records = records
-      @table.cell_rows = records.map { |record| columns(record) }
-      @table.selection = records.empty? ? [] : 0
+      Report.replace(@table, records.map { |record| columns(record) })
+      @table.selection = 0 unless records.empty?
       select(records.first)
     end
   end
