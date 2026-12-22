@@ -50,3 +50,13 @@ ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/ssh_stall.rb cedar
 ```
 
 [This lab](../test/ssh_stall.rb) runs a 180-second sleep in a preview guard. The 120-second SSH deadline should interrupt it before the 150-second worker fallback. The session closes without attempting another command on the busy channel. Expect a private scratch path in the message, no usable plan and a successful new inspection. A remote process can continue after disconnect. Dispose of the guest afterwards.
+
+### Abrupt workstation shutdown
+
+Use a fresh disposable guest that retains its disk across a restart. Give a non-root user the review environment. [The two-phase test](../test/workstation_restart.rb) uses a recording client and never connects to a real host.
+
+1. From `desktop/`, run `ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/workstation_restart.rb prepare`.
+2. Wait for `~/ecmo-restart-test/dispatched` in that account. The simulated worker pauses for five minutes after dispatch. Force-stop **only the disposable guest** from its management console during that pause.
+3. Restart the guest and run `ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/workstation_restart.rb verify` as the same user. Expect one unconfirmed Apply, retained approval, no replay and a successful integrity check. Dispose of the guest.
+
+An LXD container shares the workstation kernel. This exercise checks process loss across a guest restart. It cannot simulate loss of the host’s write cache.
