@@ -17,7 +17,9 @@ The Zorin Linux workstation ran the packaged CRuby 4.0.9 runtime against two dis
 
 ## Five-tab walkthrough
 
-The Linux package inspected two fresh Ubuntu 24.04 guests on separate runs. Each used the starter as a non-root user, planned a directory and a template, applied both and returned an empty second preview. Screenshots in the guide show the first guest through preview and the second guest's completed Activity. Their repository IDs differ. Only the selected alias was connected in each run.
+The screenshots in the guide come from a single run of the Linux package at `aa56630` with a disposable Ubuntu 24.04 guest. The non-root account previewed two creates, applied a directory and a template and found no work on a second preview. Reopening the repository retained trust without restoring permission to apply the old plan.
+
+The GTK walkthrough used a 980 × 680 window, then resized it to 1280 × 866. It exercised the JSON, role ordering, edit and source views. Clearing Activity on repository close previously triggered a GTK accessibility warning about an invalid row. The walkthrough finished without that warning after outgoing cells were cleared before deletion.
 
 The native test checks clearing the capacity meters on host change, selection of redacted resource details, ordered roles, invalid input, long decimal values and recovery guidance. Plain Ruby tests cover long source lines, UTF-8, token limits, migration of old history and a failed final database write.
 
@@ -35,11 +37,11 @@ Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed
 
 ## Quality checks
 
-The [review commands](../packaging/README.md) passed **77 tests and 603 assertions** with no skips on Zorin. SimpleCov reported 1,455 of 1,514 executable lines (96.10%) and 451 of 531 branches (84.93%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
+The [review commands](../packaging/README.md) passed **78 tests and 663 assertions** with no skips on Zorin. SimpleCov reported 1,567 of 1,626 executable lines (96.37%) and 483 of 563 branches (85.79%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 
-RuboCop 1.93.0 inspected 65 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
+RuboCop 1.93.0 inspected 66 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
 
-Reek reports **255 advisories** (55 engine, 179 UI, 21 packaging). The five-tab review initially brought the count to 280, up from 172. Sharing native reports and removing repeated lookups reduced it by 25. The UI still has 64 instance-variable assumptions and 51 statement-count findings. Many refer to controls that Glimmer creates in the build phase and updates during a later render. Keep native lifecycle tests for those calls. Revisit the role editor first if it gains more state. No Reek rules were disabled.
+Reek reports **291 advisories** (55 engine, 215 UI, 21 packaging), up from 255 before the layout changes. The UI has 75 instance-variable assumptions and 57 statement-count findings. Many refer to controls Glimmer creates during build and updates during a later render. Keep native lifecycle tests for those calls. The parameter editor now owns mode selection, conflict handling and draft presentation. Review those responsibilities before adding another editing mode. No Reek rules were disabled.
 
 Keep the ordered build steps visible in each platform builder. The shared work already lives in [Stage](../packaging/stage.rb). The main maintenance pressure is now in [Store](../engine/store.rb), which combines database access with filesystem checks. If the storage rules grow, extract those checks as one unit with the corresponding permission tests. The existing checks intentionally consult the same file metadata several times.
 

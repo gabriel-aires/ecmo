@@ -5,7 +5,7 @@ Start with **Activity** for the affected host and checkout. Match the recipe and
 ## Before trying again
 
 1. Stop other operators or windows from making overlapping changes. Check running jobs and application logs through your verified SSH session or provider console. A desktop timeout cannot cancel a remote process.
-2. Use **Inspect** to confirm the destination and host key. Check the actual resource in question separately. The health snapshot cannot confirm a deployment, migration or backup.
+2. Use **Inspect**, then **Recipe → Target details** to confirm the destination and host key. Check the actual resource in question separately. The health snapshot cannot confirm a deployment, migration or backup.
 3. If Activity names a scratch directory, inspect that exact path, its owner and permissions. Confirm the job ended. Remove only that job's verified leftovers. Never delete every matching directory. A killed worker may leave no path in Activity.
 4. Review the intended Git revision and use **Preview**. Expect only outstanding resources. If a completed operation appears again, stop and check the guard before using **Apply**. For a one-off command, verify its side effects directly. Recover from backup if appropriate.
 5. Apply the remaining work once, verify the application and preview again. An empty plan is useful evidence for resources with accurate state checks. It cannot prove arbitrary Ruby code is safe to repeat.
