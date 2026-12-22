@@ -29,12 +29,31 @@ class StoreTest < Minitest::Test
   end
 
   def test_windows_check_fails_closed_when_policy_blocks_the_script
-    store = Ecmo::Store.allocate
-    def store.system(*, **)
+    storage = Ecmo::PrivateStorage.new('C:/Example Folder')
+    def storage.system(*, **)
       nil
     end
-    error = assert_raises(Ecmo::Problem) { store.send(:check_windows_directory, 'C:/Example Folder') }
+    error = assert_raises(Ecmo::Problem) { storage.send(:check_windows_directory, 'C:/Example Folder') }
     assert_match(/PowerShell policy/, error.message)
+  end
+
+  def test_unusable_data_directory_is_reported_without_overwriting_a_file
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'state')
+      File.write(path, 'existing data')
+      error = assert_raises(Ecmo::Problem) { Ecmo::Store.new(path) }
+      assert_match(/permissions/, error.message)
+      assert_equal 'existing data', File.read(path)
+    end
+  end
+
+  def test_linked_directory_is_rejected_before_creating_a_database
+    Dir.mktmpdir do |dir|
+      link = File.join(dir, 'alias')
+      File.symlink(dir, link)
+      assert_raises(Ecmo::Problem) { Ecmo::Store.new(link) }
+      refute File.exist?(File.join(dir, 'desktop.sqlite3'))
+    end
   end
 
   def test_approval_storage_must_be_private_before_sqlite_opens_it

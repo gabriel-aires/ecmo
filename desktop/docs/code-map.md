@@ -29,7 +29,7 @@ flowchart LR
 - [ResourceChange](../engine/resource_change.rb) converts one resource's events into a limited summary. [ChangeSet](../engine/change_set.rb) keeps nested notifications separate and computes plan evidence independently. Two different plans can look identical when details are hidden. Never authorize Apply by comparing the display strings.
 - [Workspace](../ui/workspace.rb) decides which action may start. It resets the inspected identity on host changes and consumes a plan when a run starts. Tests can supply a recording client. [Client](../engine/client.rb) sends JSON to a new Ruby process. It bounds the pipe exchange and child exit to 150 seconds. [Activity](../ui/activity.rb) manages the provisional Apply entry and final history summary.
 - [Worker](../engine/worker.rb) maps expected errors to operator guidance. [Problem](../engine/problem.rb) marks messages that we intend to display and retain. Never include arbitrary exceptions, commands, template bodies or credentials in one.
-- [Store](../engine/store.rb) owns the schema, Sequel queries and per-host retention. The UI writes the approval. The worker reopens the same local database to check it. The workstation account controls both. A separate local process cannot establish an independent authorization boundary.
+- [PrivateStorage](../engine/private_storage.rb) checks the platform’s directory and database permissions before SQLite opens. [Store](../engine/store.rb) owns the schema, Sequel queries and per-host retention. The UI writes the approval. The worker reopens the same local database to check it. The workstation account controls both. A separate local process cannot establish an independent authorization boundary.
 
 ## 2. Follow Apply
 
