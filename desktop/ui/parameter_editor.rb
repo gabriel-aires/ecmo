@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'role_editor'
+require_relative 'parameter_draft'
 require_relative 'code_view'
 require_relative 'editor_font'
 
@@ -17,18 +18,16 @@ module Ecmo
     end
 
     def build(&changed)
+      @changed = changed
       tab_item('Parameters') {
         vertical_box {
           padded true
           toolbar
-          @roles.build(@format) do |text|
-            @params.text = text
-            changed.call
-          end
+          @roles.build { |roles| format_json(roles) }
           @code.build
           @params = non_wrapping_multiline_entry { on_changed(&changed) }
           EditorFont.apply(@params)
-          controls(&changed)
+          controls
         }
       }
     end
@@ -37,10 +36,11 @@ module Ecmo
       repo = @workspace.repository
       host = @workspace.host
       key = [repo, host]
+      switched = key != @key
       dirty = @workspace.recipe && !repo.parameters_current?(host)
       # Never replace unsaved text on a repaint, even if another editor wrote to disk.
-      @mode = :read if key != @key
-      reset if key != @key || (@dirty && !dirty && !@editing)
+      @mode = :read if switched
+      reset if switched || (@dirty && !dirty && !@editing)
       @dirty = dirty
       @key = key
     end
@@ -62,13 +62,23 @@ module Ecmo
       idle = !@workspace.busy
       text = draft_text
       @editing = text != @baseline
-      writable = idle && !@dirty && !@workspace.recipe.nil?
-      error = update_tools(text, writable)
-      @restore.enabled = idle && @editing
-      @save.enabled = writable && @editing && !error
-      @params.enabled = idle && !@workspace.recipe.nil?
+      repo = @workspace.repository if @workspace.recipe
+      available = !repo.nil?
+      writable = idle && available && !@dirty
+      @params.enabled = idle && available
       @params.read_only = !writable
-      update_view
+      @edit.enabled = available
+      @restore.enabled = idle && @editing
+      @draft = ParameterDraft.new(repo, text)
+      update_tools(repo ? repo.role_names : [], writable)
+      update_view(text)
+    end
+
+    def format_json(roles = nil)
+      return if @workspace.busy || @dirty || !@draft.valid?
+
+      @params.text = @draft.formatted(roles)
+      @changed.call
     end
 
     def toggle(mode)
@@ -101,14 +111,14 @@ module Ecmo
       @params.text.dup.force_encoding(Encoding::UTF_8)
     end
 
-    def update_tools(text, writable)
-      repo = @workspace.recipe ? @workspace.repository : nil
-      error = @roles.refresh(repo, text, writable: writable)
-      @title.text = error || title
-      @manage.enabled = writable && repo.role_names.any?
-      @edit.enabled = !repo.nil?
+    def update_tools(names, writable)
+      valid = writable && @draft.valid?
+      @roles.refresh(names, @draft.roles, writable: valid)
+      @title.text = @draft.error || title
+      @manage.enabled = writable && names.any?
+      @format.enabled = valid
+      @save.enabled = valid && @editing
       @mode = :read if @mode == :roles && !@manage.enabled?
-      error
     end
 
     def toolbar
@@ -117,7 +127,7 @@ module Ecmo
         padded true
         @title = label('')
         @manage = tool('Manage roles') { toggle(:roles) }
-        @format = tool('Format JSON') { @roles.edit(:format) }
+        @format = tool('Format JSON') { format_json }
         @edit = tool('Edit JSON') { toggle(:edit) }
       }
     end
@@ -146,7 +156,7 @@ module Ecmo
       @dirty && !@editing ? 'Plain text' : 'Edit JSON'
     end
 
-    def update_view
+    def update_view(text = draft_text)
       editing_json = @mode == :edit
       managing_roles = @mode == :roles
       @edit.text = editing_json ? 'View JSON' : edit_label
@@ -155,20 +165,20 @@ module Ecmo
       @format.visible = editing_json && !@dirty
       @params.visible = editing_json
       @code.visible = !editing_json
-      @code.display('node.json', draft_text) unless editing_json
-      @footer.visible = @editing || (editing_json && !@dirty)
+      @code.display('node.json', text) unless editing_json
+      @footer.visible = @editing || @format.visible?
     end
 
-    def controls(&changed)
+    def controls
       @footer = horizontal_box {
         stretchy false
         padded true
         label('Commit drafts with Git. Keep secrets out of Git.')
         @restore = tool('Reset to commit') do
           reset
-          changed.call
+          @changed.call
         end
-        @save = tool('Save local draft') { changed.call(:save) }
+        @save = tool('Save local draft') { @changed.call(:save) }
       }
     end
   end
