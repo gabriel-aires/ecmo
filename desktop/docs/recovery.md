@@ -29,4 +29,14 @@ Use the [review environment](../packaging/README.md#run-the-review-checks), a fr
 ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/ssh_recovery.rb cedar 10
 ```
 
-The [lab](../test/ssh_recovery.rb) disconnects an actual SSH session after a guarded command succeeds. It then places an original file at the destination and interrupts a replacement during SCP staging. Both faulted applies run in the test process. The lab verifies that the original text survived. The reopened workspace uses the normal worker. It should propose only the unfinished file. Each subsequent round changes directory permissions twice, checks that the stale plan leaves the second change intact, then repairs and verifies the mode. Choose 1–100 rounds. Use a fresh guest for each run.
+The [lab](../test/ssh_recovery.rb) disconnects an actual SSH session after a guarded command succeeds. It then places an original file at the destination and interrupts a replacement during SCP staging. Both faulted applies run in the test process. The lab verifies that the original text survived. Every tenth repair reopens the workspace, checks the retained row IDs and approval, and requires a fresh inspection. Every reply must stay within the 100-row history limit. The reopened workspace uses the normal worker. It should propose only the unfinished file. Each subsequent round changes directory permissions twice, checks that the stale plan leaves the second change intact, then repairs and verifies the mode. Choose 1–100 rounds. Use a fresh guest for each run.
+
+### Low storage on the workstation
+
+Run [the volume test](../test/storage_pressure.rb) only inside a disposable Linux guest. As its administrator, create an empty `/mnt/ecmo-test` and mount a dedicated tmpfs with `mount -t tmpfs -o size=2M,mode=1777 tmpfs /mnt/ecmo-test`. As a non-root account with the review environment, run the following from `desktop/`.
+
+```sh
+ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/storage_pressure.rb
+```
+
+This fills only the small mount. The test uses real SQLite with a recording client. It checks that Apply never reaches the client while storage is full, then frees the filler, verifies database integrity and reopens the workspace. A fresh inspection and preview must allow exactly one Apply. Dispose of the guest afterwards. On a real workstation, free unrelated space first. Preserve the SQLite database and its [recovery files](https://www.sqlite.org/howtocorrupt.html#deleting_a_hot_journal).

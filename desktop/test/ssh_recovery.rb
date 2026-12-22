@@ -90,7 +90,13 @@ class RecoveryLab
     raise 'Restart retained a plan' unless @ui.available_actions == [:inspect]
 
     recover
-    rounds.times { |index| repair(index + 1) }
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    rounds.times do |index|
+      repair(index + 1)
+      verify_restart if ((index + 1) % 10).zero?
+    end
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    puts "Completed #{rounds} rounds in #{elapsed.round}s with #{@ui.events.size} activity rows"
   ensure
     @ui&.close
   end
@@ -102,6 +108,17 @@ class RecoveryLab
   end
 
   private
+
+  def verify_restart
+    before = @ui.events.map(&:id)
+    @ui.close
+    @ui = Ecmo::Workspace.new
+    raise 'History changed across restart' unless before == @ui.events.map(&:id)
+    raise 'Restart lost trust' unless @ui.trusted?
+    raise 'Restart restored an action' unless @ui.available_actions == [:inspect]
+
+    step(:inspect)
+  end
 
   def prepare(path)
     check('test ! -e ecmo-recovery && test ! -L ecmo-recovery')
@@ -177,6 +194,7 @@ class RecoveryLab
 
     task.join
     raise 'No reply' unless @ui.poll
+    raise 'Unbounded activity history' if @ui.events.length > Ecmo::Store::HISTORY_LIMIT
     raise "#{action} failed: #{@ui.message}" unless failed == @ui.identity.nil?
     raise 'Retained failed plan' if failed && @ui.available_actions != [:inspect]
   end
