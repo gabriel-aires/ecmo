@@ -117,6 +117,7 @@ class WindowTest < Minitest::Test
     refute control(:buttons)[:preview].enabled?
     refute control(:new).visible?
     assert control(:reload).visible?
+    assert_includes control(:revision).text, @workspace.repository.revision[0, 10]
     source = control(:source)
     source.show_plain(true)
     assert source.instance_variable_get(:@plain).visible?
@@ -145,6 +146,7 @@ class WindowTest < Minitest::Test
     @window.render
     refute control(:reload).enabled?
     refute control(:reload).visible?
+    assert_equal 'Git', control(:revision).text
     assert control(:new).visible?
     assert control(:open).visible?
     refute_includes control(:plan).target_details, 'example-key'
@@ -159,12 +161,14 @@ class WindowTest < Minitest::Test
     reads = store.trust_reads
     @window.render
     assert_equal reads + 1, store.trust_reads
+    assert_includes control(:revision).text, 'Trusted'
     refute control(:source).instance_variable_get(:@approval).visible?
     assert control(:buttons)[:preview].enabled?
     refute control(:commands)[:apply].enabled?
     store.revoke(@workspace.repository.path)
     assert_nil @workspace.start(:preview)
     @window.render
+    assert_includes control(:revision).text, 'Review in Source'
     refute control(:commands)[:preview].enabled?
     assert control(:source).instance_variable_get(:@consent).enabled?
     assert control(:source).instance_variable_get(:@approval).visible?

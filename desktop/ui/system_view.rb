@@ -21,11 +21,12 @@ module Ecmo
     end
 
     def refresh(workspace, trusted:)
-      sampled = !workspace.health.nil?
+      readings = workspace.health
+      sampled = !readings.nil?
       @intro.visible = !sampled
       @intro.text = introduction(workspace) unless sampled
       @meters.visible = @properties.visible = sampled
-      update_readings(workspace.health || {})
+      update_readings(readings || {})
       @properties.cell_rows = workspace.properties
       @next_step.text = guidance(workspace, trusted)
     end
@@ -55,15 +56,18 @@ module Ecmo
       @meters = horizontal_box {
         stretchy false
         padded true
-        vertical_box {
-          @memory = caption
-          @ram_bar = progress_bar { stretchy false }
-        }
-        vertical_box {
-          @disk = caption
-          @disk_bar = progress_bar { stretchy false }
-        }
+        @memory, @ram_bar = meter
+        @disk, @disk_bar = meter
       }
+    end
+
+    def meter
+      widgets = []
+      vertical_box {
+        widgets << caption
+        widgets << progress_bar { stretchy false }
+      }
+      widgets
     end
 
     def reading(name, percent, detail)

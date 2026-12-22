@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
+require_relative 'compact_button'
 module Ecmo
   # Build the native menus and toolbar together so both use the same action callbacks.
   module Controls
+    include CompactButton
+
     HELP = <<~TEXT
       1. Configure non-root SSH aliases and verify host keys outside ECMO.
       2. Open a local Git clone, or enter aliases separated by commas
@@ -50,13 +53,6 @@ module Ecmo
       @new = compact_button('New repo…') { create_repository }
       @open = compact_button('Open…') { open_repository }
       @reload = compact_button('Reload') { reload_repository }
-    end
-
-    def compact_button(caption, &)
-      button(caption) {
-        stretchy false
-        on_clicked(&)
-      }
     end
 
     def create_repository

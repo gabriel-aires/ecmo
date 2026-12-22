@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require_relative 'compact_button'
 require_relative 'report'
 
 module Ecmo
   # Keep the verified destination in view and the complete identity one click away.
   class RecipeView
     include Glimmer
+    include CompactButton
     include Report
 
     def build
@@ -41,11 +43,12 @@ module Ecmo
     end
 
     def target_details
+      repo = @workspace.repository
       path = @workspace.entry_path
-      entry = path ? File.join(@workspace.repository.path, path) : 'No recipe selected'
+      entry = path ? File.join(repo.path, path) : 'No recipe selected'
       ["SSH destination\n#{@workspace.target || 'Inspect first'}",
        "Host key\n#{@workspace.identity&.fetch(:key, nil) || '—'}",
-       "Entry point\n#{entry}", "Commit\n#{@workspace.repository&.revision || '—'}"].join("\n\n")
+       "Entry point\n#{entry}", "Commit\n#{repo&.revision || '—'}"].join("\n\n")
     end
 
     private
@@ -54,10 +57,7 @@ module Ecmo
       horizontal_box {
         stretchy false
         @destination = label('')
-        button('Target details…') {
-          stretchy false
-          on_clicked { msg_box('Recipe target', target_details) }
-        }
+        compact_button('Target details…') { msg_box('Recipe target', target_details) }
       }
     end
 
@@ -65,10 +65,7 @@ module Ecmo
       horizontal_box {
         stretchy false
         @summary = label('')
-        @details = button('Change details…') {
-          stretchy false
-          on_clicked { msg_box('Resource change', description) }
-        }
+        @details = compact_button('Change details…') { msg_box('Resource change', description) }
       }
     end
 
