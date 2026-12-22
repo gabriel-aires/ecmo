@@ -19,17 +19,23 @@ module Ecmo
       made = remote.run_command(['mkdir', '-m', '700', '--', dir])
       raise Problem, 'Cannot create private scratch space.' unless made.success?
 
+      interrupted = false
       begin
         backend = Backend.new(remote: remote, sudo: false)
         yield Itamae::Runner.new(backend, tmp_dir: "#{dir}/work", dry_run: preview, node_json: nodes)
+      rescue Connection::Deadline
+        interrupted = true
+        raise Connection::Deadline, "SSH timed out. Check running jobs and inspect #{dir} for leftover files."
       ensure
-        clean_up(remote, dir)
+        clean_up(remote, dir) unless interrupted
       end
     end
 
     def self.clean_up(remote, dir)
       result = begin
         remote.run_command(['rm', '-rf', '--', dir])
+      rescue Connection::Deadline
+        raise Connection::Deadline, "SSH cleanup timed out. Inspect #{dir} before retrying."
       rescue StandardError, SystemExit
         raise Problem, "Connection interrupted. Check host state and inspect #{dir} for leftover files."
       end

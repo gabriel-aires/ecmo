@@ -40,3 +40,13 @@ ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/storage_pressure.rb
 ```
 
 This fills only the small mount. The test uses real SQLite with a recording client. It checks that Apply never reaches the client while storage is full, then frees the filler, verifies database integrity and reopens the workspace. A fresh inspection and preview must allow exactly one Apply. Dispose of the guest afterwards. On a real workstation, free unrelated space first. Preserve the SQLite database and its [recovery files](https://www.sqlite.org/howtocorrupt.html#deleting_a_hot_journal).
+
+### A long-running remote guard
+
+On a fresh disposable Ubuntu account with a verified SSH alias, run the following from the review environment.
+
+```sh
+ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/ssh_stall.rb cedar
+```
+
+[This lab](../test/ssh_stall.rb) runs a 180-second sleep in a preview guard. The 120-second SSH deadline should interrupt it before the 150-second worker fallback. The session closes without attempting another command on the busy channel. Expect a private scratch path in the message, no usable plan and a successful new inspection. A remote process can continue after disconnect. Dispose of the guest afterwards.
