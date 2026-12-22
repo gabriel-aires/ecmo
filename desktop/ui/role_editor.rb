@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require_relative 'compact_button'
 require_relative 'role_order'
 
 module Ecmo
   # Role controls propose a new order. Only ParameterEditor writes the buffer.
   class RoleEditor
     include Glimmer
+    include CompactButton
 
     def build(&replace)
       @replace = replace
@@ -17,10 +19,10 @@ module Ecmo
           on_selected { update_buttons }
         }
         @buttons = {
-          add: role_button('Add role', :add),
-          remove: role_button('Remove', :remove),
-          up: role_button('Earlier', :up),
-          down: role_button('Later', :down)
+          add: compact_button('Add role') { edit(:add) },
+          remove: compact_button('Remove') { edit(:remove) },
+          up: compact_button('Earlier') { edit(:up) },
+          down: compact_button('Later') { edit(:down) }
         }
       }
       @order = label('') { stretchy false }
@@ -61,13 +63,6 @@ module Ecmo
       options = names.empty? ? ['No roles'] : names
       @picker.items = options if @picker.items != options
       @picker.selected = 0 if @picker.selected.negative?
-    end
-
-    def role_button(name, action)
-      button(name) {
-        stretchy false
-        on_clicked { edit(action) }
-      }
     end
 
     def update_buttons

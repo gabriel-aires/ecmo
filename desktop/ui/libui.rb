@@ -91,7 +91,8 @@ module Ecmo
         @source.build { change { @workspace.trust } }
         @history.build
       }
-      ::LibUI.tab_num_pages(pane.libui).times { |index| ::LibUI.tab_set_margined(pane.libui, index, 1) }
+      native = pane.libui
+      ::LibUI.tab_num_pages(native).times { |index| ::LibUI.tab_set_margined(native, index, 1) }
     end
 
     def parameter_tab
@@ -115,15 +116,17 @@ module Ecmo
     def update_actions(trusted: nil)
       @editor.update
       update_navigation
-      ready = @editor.ready?
-      trusted = @workspace.trusted? if ready && trusted.nil?
-      actions = @workspace.available_actions(trusted: ready && trusted)
+      update_commands(trusted)
+      @status.text = @history.status = @editor.status
+    end
+
+    def update_commands(trusted)
+      trusted = false unless @editor.ready?
+      trusted = @workspace.trusted? if trusted.nil?
+      actions = @workspace.available_actions(trusted: trusted)
       @buttons.each do |key, widget|
         widget.enabled = @commands[key].enabled = actions.include?(key)
       end
-      status = @editor.status
-      @status.text = status
-      @history.status = status
     end
 
     def update_navigation
@@ -146,7 +149,9 @@ module Ecmo
       @rendering = true
       trusted = @workspace.trusted?
       render_header(trusted)
-      render_repository(@workspace.repository, trusted)
+      render_repository(trusted)
+      render_hosts(@workspace.repository)
+      render_selector
       @editor.refresh
       @source.refresh(@workspace, trusted: trusted)
       @plan.refresh(@workspace)
@@ -167,14 +172,17 @@ module Ecmo
       @add.enabled = valid && @workspace.repository_open? && @workspace.recipes.empty?
     end
 
-    def render_repository(repo, trusted)
+    def render_repository(trusted)
+      opened = @workspace.repository_open?
+      @new.visible = @open.visible = !opened
+      @reload.visible = opened
+      @revision.text = opened ? revision_label(@workspace.repository, trusted) : 'Git'
+    end
+
+    def revision_label(repo, trusted)
       trust = trusted ? 'Trusted' : 'Review in Source'
-      @new.visible = @open.visible = repo.nil?
-      @reload.visible = !repo.nil?
-      name = File.basename(repo.path) if repo
-      @revision.text = repo ? "#{name[0, 30]}    ·    #{repo.revision[0, 10]}    ·    #{trust}" : 'Git'
-      render_hosts(repo)
-      render_selector
+      name = File.basename(repo.path)
+      "#{name[0, 30]}    ·    #{repo.revision[0, 10]}    ·    #{trust}"
     end
 
     def render_hosts(repo)

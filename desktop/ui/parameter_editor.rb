@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'compact_button'
 require_relative 'role_editor'
 require_relative 'parameter_draft'
 require_relative 'code_view'
@@ -9,6 +10,7 @@ module Ecmo
   # Keep unsaved editor text separate from a draft already saved in the checkout.
   class ParameterEditor
     include Glimmer
+    include CompactButton
 
     def initialize(workspace)
       @workspace = workspace
@@ -126,16 +128,9 @@ module Ecmo
         stretchy false
         padded true
         @title = label('')
-        @manage = tool('Manage roles') { toggle(:roles) }
-        @format = tool('Format JSON') { format_json }
-        @edit = tool('Edit JSON') { toggle(:edit) }
-      }
-    end
-
-    def tool(name, &)
-      button(name) {
-        stretchy false
-        on_clicked(&)
+        @manage = compact_button('Manage roles') { toggle(:roles) }
+        @format = compact_button('Format JSON') { format_json }
+        @edit = compact_button('Edit JSON') { toggle(:edit) }
       }
     end
 
@@ -174,11 +169,11 @@ module Ecmo
         stretchy false
         padded true
         label('Commit drafts with Git. Keep secrets out of Git.')
-        @restore = tool('Reset to commit') do
+        @restore = compact_button('Reset to commit') do
           reset
           @changed.call
         end
-        @save = tool('Save local draft') { @changed.call(:save) }
+        @save = compact_button('Save local draft') { @changed.call(:save) }
       }
     end
   end

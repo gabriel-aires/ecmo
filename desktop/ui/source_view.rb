@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'compact_button'
 require_relative 'code_view'
 require_relative 'editor_font'
 
@@ -7,6 +8,7 @@ module Ecmo
   # Show a bounded syntax preview and the complete committed text.
   class SourceView
     include Glimmer
+    include CompactButton
 
     def build(&)
       @code = CodeView.new
@@ -33,10 +35,7 @@ module Ecmo
           checked true
           on_toggled { display }
         }
-        @toggle = button('Plain text') {
-          stretchy false
-          on_clicked { show_plain(!@plain.visible?) }
-        }
+        @toggle = compact_button('Plain text') { show_plain(!@plain.visible?) }
       }
     end
 
@@ -60,10 +59,7 @@ module Ecmo
         @consent = checkbox('I trust this commit to run local Ruby and remote commands.') {
           on_toggled { @trust.enabled = consented? }
         }
-        @trust = button('Trust this commit') {
-          stretchy false
-          on_clicked { yield if consented? }
-        }
+        @trust = compact_button('Trust this commit') { yield if consented? }
       }
     end
 
