@@ -31,18 +31,18 @@ Install Git at `/usr/bin/git` on Linux or macOS, or `C:\Program Files\Git\cmd\gi
    ./ecmo-libui/ecmo cedar
    ```
 
-4. **Inspect** reads the destination, OS, system state, uptime, CPUs, RAM and root disk over SSH. The **Recipe** tab shows the destination and host key. You can inspect without opening a repository.
-5. Type `cedar,birch` in the alias field and select **New repo** with an empty folder. ECMO makes an unsigned local initial commit with no remote. Alternatively, clone your private infrastructure repository using Git and **Open** its root. Select one host in the sidebar. **Host → Add to repository** creates files for a new alias without committing.
+4. **Inspect** reads the destination, OS, system state, uptime, CPUs, RAM and root disk over SSH. The **Recipe** tab shows the destination. Choose **Target details** for the full SSH fingerprint, entry point and Git revision. You can inspect without opening a repository.
+5. Type `cedar,birch` in the alias field and select **New repo** with an empty folder. ECMO makes an unsigned local initial commit with no remote. Alternatively, clone your private infrastructure repository using Git and **Open** its root. Once a repository is open, use the **Repository** menu to open or initialize another one. Select one host in the sidebar. **Host → Add to repository** creates files for a new alias without committing.
 6. In **Source**, review the entire committed tree, especially included roles, helpers and templates. **Trust this commit** allows local Ruby execution for all its hosts. Trust each new revision once. **Repository → Revoke trust** removes that decision. ECMO does not check Git signatures or pull updates.
-7. Choose a recipe, **Inspect**, then **Preview**. Check **Recipe** for the target, entry point and proposed resources. **Apply** becomes available only for a nonempty plan. Verify the result and preview again. After a timeout or unexpected result, inspect the actual host before retrying. A failed run may have made partial changes.
+7. Choose **Inspect**, open **Recipe**, select the entry point and choose **Preview**. Check the target and proposed resources. **Apply** becomes available only for a nonempty plan. Verify the result and preview again. After a timeout or unexpected result, inspect the actual host before retrying. A failed run may have made partial changes.
 
 **System** shows a snapshot taken when the connection opened, before recipe work. Choose **Inspect** to refresh. Doing so clears a pending plan.
 
-**Source** numbers the lines in the committed file. A bent arrow marks a continuation. Clear **Wrap long lines** for a wider view. Use **Plain text** to copy source or read a file that exceeds the highlighting limits.
+**Source** numbers the lines in the committed file. A bent arrow marks a continuation. Clear **Wrap long lines** for a wider view. Choose **Plain text** to copy source or read a file that exceeds the highlighting limits. **Highlight** switches back. The approval controls appear only for an untrusted revision.
 
 ![Reviewing committed Ruby with Rouge](screenshots/source.png)
 
-**Recipe** lists the effects reported by Itamae. Select a row and choose **Show selected change** for the path and available details. In this example the starter proposes a private directory and a file. The mode values come from the resource attributes. A dash means ECMO has no displayable path. A generic change means the events give too little information for a more specific label. Check Source for commands, templates and notifications.
+**Recipe** lists the effects reported by Itamae. Select a row and choose **Change details** for the path and available details. In this example the starter proposes a private directory and a file. The mode values come from the resource attributes. A dash means ECMO has no displayable path. A generic change means the events give too little information for a more specific label. Check Source for commands, templates and notifications.
 
 ![Two proposed changes with paths and permissions](screenshots/recipe.png)
 
@@ -63,9 +63,12 @@ roles/
   helpers.rb
 ```
 
-In **Parameters**, choose a role and use **Add role**, **Remove**, **Earlier** or **Later**. The buttons edit the same JSON as the text editor. They reformat the draft and leave custom settings in place. Each recipe decides how to use the role list. In the starter, `default.rb` runs it in order. Selecting `backups.rb` runs that role independently.
+Open **Parameters** to read the selected host’s highlighted `node.json`. The heading identifies committed values or unsaved edits. If a local file differs, check your Git diff before continuing. The app never loads an existing checkout draft in place of the reviewed commit.
 
-Use **Format JSON** for indentation. If the role controls become unavailable, check the validation message and fix the text. **Reset editor to commit** discards unsaved edits in the window. It leaves files on disk alone.
+- **Edit JSON** opens the native text editor for typing, selection and copying. **View JSON** shows the current draft with line numbers and syntax colors. Switching views leaves the draft intact. For files beyond the highlighting limits, use the text editor or **Plain text**.
+- **Manage roles** reveals the ordered list and its controls. Choose a role and use **Add role**, **Remove**, **Earlier** or **Later**. The buttons edit the same JSON as the text editor. They reformat the draft and leave custom settings in place. Each recipe decides how to use the role list. In the starter, `default.rb` runs it in order. Selecting `backups.rb` runs that role independently.
+
+While editing, use **Format JSON** for indentation. If the role controls become unavailable, check the validation message and fix the text. **Reset to commit** discards unsaved edits in the window. It leaves files on disk alone.
 
 For example, this version of Birch only manages an identity file by default. The backup role remains available on demand. Staging uses a different directory and allows group access.
 
@@ -83,7 +86,7 @@ For example, this version of Birch only manages an identity file by default. The
 }
 ```
 
-**Save local draft** writes only this host's node.json. **Reset editor to commit** discards unsaved text. Once saved, use Git or your editor to revise a draft. ECMO refuses to overwrite local changes and blocks execution for a modified host parameter file. Save before closing the window. Other uncommitted files are ignored during execution.
+**Save local draft** writes only this host's node.json. Once saved, use Git or your editor to revise a draft. ECMO refuses to overwrite local changes and blocks execution for a modified host parameter file. Save before closing the window. Other uncommitted files are ignored during execution.
 
 ```sh
 git diff -- hosts/birch/node.json
@@ -93,7 +96,9 @@ git commit -m "Set Birch identity and import directory" -- hosts/birch/node.json
 
 **Reload**, review the new commit, then inspect and preview. In the starter, `host` is display data. The folder name selects the SSH alias. Each role name must appear once at most and match an existing `roles/<name>/default.rb`. Use `[]` for no default roles. A host may also consist entirely of independent Ruby files. Only immediate `.rb` files under a host are selectable. Helpers can live in subdirectories. Role, task and custom keys are passed through Itamae's node object. The app validates JSON and role references. Each recipe is responsible for its own input checks.
 
-![Parameter editor](screenshots/parameters.png)
+![Highlighted JSON in the Parameters tab](screenshots/parameters.png)
+
+[Manage roles](screenshots/roles.png) · [Edit JSON](screenshots/edit.png)
 
 **Starter effects** are limited to the SSH user's home. The backup example prepares a directory, without taking a backup. Identity replaces the entire named text file. Staging creates a directory only when selected. Names, labels and modes are constrained by the examples. [Read their rules](recipes/starter/README.md). Removing a role or renaming a path leaves previously managed resources in place.
 
@@ -107,7 +112,7 @@ Use the same spelling and case for every path component. ECMO rejects ambiguous 
 
 ## Trust and recovery
 
-Select an **Activity** row for the message and recovery guidance. The duration covers dispatch through receipt by the desktop. **Recorded** identifies older history without a stored outcome. A dash means no duration was recorded. The last Preview below found no remaining work, so Apply is disabled.
+Select an **Activity** row to see its message. If the same result already appears in the status bar, ECMO shows it there once. Failed runs also show recovery guidance. The duration covers dispatch through receipt by the desktop. **Recorded** identifies older history without a stored outcome. A dash means no duration was recorded. The last Preview below found no remaining work, so Apply is disabled.
 
 ![Activity after applying and previewing again](screenshots/activity.png)
 
