@@ -29,16 +29,13 @@ module Ecmo
 
     def self.run_entry(request, remote)
       context = request.fetch_values(:repository, :host, :recipe, :identity)
-      if request[:action] == 'apply' && !request[:plan].is_a?(String)
-        raise Problem, 'Preview the recipe before applying.'
-      end
+      action, plan = request.values_at(:action, :plan)
+      raise Problem, 'Preview the recipe before applying.' if action == 'apply' && !plan.is_a?(String)
 
       preview = with_snapshot(request, remote) { |job| job.preview(context) }
-      return preview if request[:action] == 'preview'
+      return preview if action == 'preview'
 
-      unless request[:plan] == preview[:plan]
-        raise Problem, 'The plan changed. Inspect and preview again before applying.'
-      end
+      raise Problem, 'The plan changed. Inspect and preview again before applying.' unless plan == preview[:plan]
 
       with_snapshot(request, remote, &:execute)
     end
@@ -71,8 +68,7 @@ module Ecmo
     end
 
     def preview(context)
-      changes = run(preview: true)
-      changes.summary.merge(plan: changes.plan_for(context))
+      run(preview: true).preview_summary(context)
     end
 
     def execute

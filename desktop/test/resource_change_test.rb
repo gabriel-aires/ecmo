@@ -30,6 +30,13 @@ class ResourceChangeTest < Minitest::Test
     refute_includes handler.details.to_s, 'SECRET'
   end
 
+  def test_gem_installation_uses_installed_even_if_the_file_already_exists
+    change = Ecmo::ResourceChange.new(resource_type: :gem_package, resource_name: 'private')
+    change.observe({ installed: false, exist: true }, { installed: true, exist: true }, :install)
+    assert_equal 'Install', change.row[:operation]
+    assert_empty change.row[:path]
+  end
+
   def test_package_changes_and_unknown_actions
     change = Ecmo::ResourceChange.new(resource_type: :package, resource_name: 'hidden')
     change.observe({ installed: false }, { installed: true }, :install)

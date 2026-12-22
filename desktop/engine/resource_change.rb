@@ -32,10 +32,14 @@ module Ecmo
     private
 
     def operation(from, to, action)
-      key = %w[package gem_package].include?(@kind) ? :installed : :exist
+      key, added, removed = if %w[package gem_package].include?(@kind)
+                              [:installed, 'Install', 'Remove']
+                            else
+                              [:exist, 'Create', 'Delete']
+                            end
       case [from[key], to[key]]
-      when [false, true] then key == :installed ? 'Install' : 'Create'
-      when [true, false] then key == :installed ? 'Remove' : 'Delete'
+      when [false, true] then added
+      when [true, false] then removed
       else ACTIONS.include?(action) ? action.capitalize : 'Update'
       end
     end

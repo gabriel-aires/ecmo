@@ -31,6 +31,10 @@ module Ecmo
       { changes: changes, details: details }
     end
 
+    def preview_summary(context)
+      summary.merge(plan: plan_for(context))
+    end
+
     def plan_for(context)
       return if changes.empty?
 
@@ -41,12 +45,13 @@ module Ecmo
 
     # Notifications can start another resource before the parent is updated.
     def track_resource(type, payload)
+      current = @pending.last
       case type
       when :resource_started then @pending << ResourceChange.new(payload)
       when :attribute_changed
-        @pending.last&.observe(payload.fetch(:from), payload.fetch(:to), actions.last&.fetch(:action))
+        current&.observe(payload.fetch(:from), payload.fetch(:to), actions.last&.fetch(:action))
       when :resource_updated
-        row = @pending.last.row
+        row = current.row
         @details << row
         @changes << row.fetch(:kind)
       when :resource_completed, :resource_failed then @pending.pop
