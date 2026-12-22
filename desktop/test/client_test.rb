@@ -13,6 +13,25 @@ class ClientTest < Minitest::Test
     end
   end
 
+  def test_continuous_output_is_stopped_without_waiting_for_eof
+    reply, pid = Timeout.timeout(8) { exchange("loop { print 'x' * 16_384 }") }
+    assert_match(/exceeded/, reply.fetch(:error))
+    assert_raises(Errno::ECHILD) { Process.wait(pid, Process::WNOHANG) }
+  end
+
+  def test_accepts_a_complete_inspection
+    reply, = exchange(%q(puts '{"identity":{"target":"host","key":"fingerprint"},"health":{}}'))
+    assert_equal 'host', reply.dig(:identity, :target)
+  end
+
+  def test_missing_or_invalid_json_is_not_displayed
+    ['exit 0', 'puts "private data"', 'puts "[]"', 'puts "{}"'].each do |source|
+      reply, = exchange(source)
+      assert_match(/unreadable/, reply.fetch(:error))
+      refute_includes reply.to_s, 'private data'
+    end
+  end
+
   def test_nonzero_exit_discards_an_apparently_successful_reply
     error = assert_raises(RuntimeError) { exchange(%q(puts '{"changes":[]}'; exit 1)) }
     assert_equal 'Worker stopped', error.message
