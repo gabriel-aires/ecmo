@@ -96,7 +96,9 @@ for _ in {1..240}; do
   awk '/^ssh-ed25519 / {print "[127.0.0.1]:23223",$1,$2; exit}' console.log >known
   if [[ -s known ]] && ssh -F config -o ConnectTimeout=3 "$os" true 2>ssh.log; then
     cd "$desktop"
-    ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/bsd/journey.rb "$os"
+    export ECMO_DISPOSABLE_LAB=yes
+    bundle exec ruby test/bsd/journey.rb "$os"
+    bundle exec ruby test/bsd/disconnect.rb "$os"
     exit 0
   fi
   sleep 2

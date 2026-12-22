@@ -31,6 +31,17 @@ ECMO_DISPOSABLE_LAB=yes bundle exec ruby test/ssh_recovery.rb cedar 10
 
 The [lab](../test/ssh_recovery.rb) disconnects an actual SSH session after a guarded command succeeds. It then places an original file at the destination and interrupts a replacement during SCP staging. Both faulted applies run in the test process. The lab verifies that the original text survived. Every tenth repair reopens the workspace, checks the retained row IDs and approval, and requires a fresh inspection. Every reply must stay within the 100-row history limit. The reopened workspace uses the normal worker. It should propose only the unfinished file. Each subsequent round changes directory permissions twice, checks that the stale plan leaves the second change intact, then repairs and verifies the mode. Choose 1–100 rounds. Use a fresh guest for each run.
 
+### A lost connection during Apply
+
+The [BSD lab](../test/bsd/guest.sh) also tests a real network interruption.
+A temporary loopback relay forwards encrypted SSH bytes. A second verified
+session waits until a guarded command writes a marker, then the test closes
+the relay while the command sleeps. The workstation must record failure,
+discard the plan and require inspection. Reopening the workspace and previewing
+over the original direct connection must leave exactly one write and no work.
+This exercises a guarded command. A lost connection cannot guarantee rollback
+or prevent an unguarded command from repeating.
+
 ### Low storage on the workstation
 
 Run [the volume test](../test/storage_pressure.rb) only inside a disposable Linux guest. As its administrator, create an empty `/mnt/ecmo-test` and mount a dedicated tmpfs with `mount -t tmpfs -o size=2M,mode=1777 tmpfs /mnt/ecmo-test`. As a non-root account with the review environment, run the following from `desktop/`.
