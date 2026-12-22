@@ -16,6 +16,8 @@ bundle exec ruby packaging/native_check.rb
 bundle exec ruby start.rb --check
 ```
 
+Use a complete Git checkout. [ApplicationFiles](application_files.rb) checks for edits to packaged application files and copies paths listed by Git. An untracked recipe or ignored `.env` stays out of the build. Tracked secrets would still ship. Inspect the tracked tree, use a trusted clean builder and check the final archive before signing. Never commit credentials.
+
 The build copies the locked runtime gems, Ruby standard library, license notices, recipes and client. It does not include your approval database or private IaC checkout. Keep the source tree clean. Inspect staged files and third-party license obligations before distributing anything.
 
 ## Linux x86-64

@@ -2,6 +2,7 @@
 
 require 'bundler'
 require 'fileutils'
+require_relative 'application_files'
 
 # All targets stage exactly the runtime bundle selected on the build machine.
 module Stage
@@ -12,12 +13,11 @@ module Stage
       abort 'Build with the runtime Gemfile'
     end
 
-    cp_r %w[start.rb engine ui recipes ../LICENSE], dir
-    cp_r 'vendor/ruby', "#{dir}/notices"
+    ApplicationFiles.copy(dir)
+    mkdir_p "#{dir}/notices"
+    cp %w[vendor/ruby/BSDL vendor/ruby/COPYING vendor/ruby/LEGAL], "#{dir}/notices"
     dest = "#{dir}/gems"
     mkdir_p ["#{dest}/gems", "#{dest}/specifications"]
-    lock = 'packaging/libui.gemfile.lock'
-    cp lock, dir
     # The lock contains several native variants. Only stage this runtime's resolution.
     Bundler.load.specs.each { |spec| copy_gem(spec, dest) }
   end
