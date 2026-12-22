@@ -37,13 +37,42 @@ Using a disposable key, the Linux rehearsal rejected an unsigned archive, signed
 
 ## Quality checks
 
-The [review commands](../packaging/README.md) passed **78 tests and 663 assertions** with no skips on Zorin. SimpleCov reported 1,567 of 1,626 executable lines (96.37%) and 483 of 563 branches (85.79%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
+The [review commands](../packaging/README.md) passed **87 tests and 816 assertions** with no skips on Zorin. SimpleCov reported 1,615 of 1,677 executable lines (96.30%) and 490 of 570 branches (85.96%) across the engine, UI, signature helper and manifest generator. Child process execution does not automatically contribute to these counters. Keep the live SSH check.
 
-RuboCop 1.93.0 inspected 66 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval and failed Apply. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
+RuboCop 1.93.0 inspected 71 files with zero offenses. The native window test checks the number of trust reads per render, revocation between rendering and dispatch, external edits during typing and restoring a saved draft. The [workspace tests](../test/workspace_test.rb) cover reapproval. The [recovery tests](../test/apply_recovery_test.rb) check failed Apply and uncertain outcomes. The [repository tests](../test/repository_test.rb) cover Git batch framing and adding a draft at the file limit.
 
-Reek reports **291 advisories** (55 engine, 215 UI, 21 packaging), up from 255 before the layout changes. The UI has 75 instance-variable assumptions and 57 statement-count findings. Many refer to controls Glimmer creates during build and updates during a later render. Keep native lifecycle tests for those calls. The parameter editor now owns mode selection, conflict handling and draft presentation. Review those responsibilities before adding another editing mode. No Reek rules were disabled.
+## Reek review after the five-tab layout
 
-Keep the ordered build steps visible in each platform builder. The shared work already lives in [Stage](../packaging/stage.rb). The main maintenance pressure is now in [Store](../engine/store.rb), which combines database access with filesystem checks. If the storage rules grow, extract those checks as one unit with the corresponding permission tests. The existing checks intentionally consult the same file metadata several times.
+Between `220a253` and `cfae6ba`, Reek 6.6.0 went from **291 to 242 advisories**. Run `bundle exec reek engine ui packaging/*.rb` from the desktop review environment. Neither detector settings nor scan scope changed. The tests and coverage above refer to the same final code.
+
+| Area | Before | After | What to review |
+| --- | ---: | ---: | --- |
+| Engine | 55 | 45 | [Storage checks](../engine/private_storage.rb), [portable paths](../engine/git.rb) and [preview evidence](../engine/change_set.rb) |
+| UI | 215 | 176 | [Run outcomes](../ui/activity.rb), [role edits](../ui/role_order.rb), [source wrapping](../ui/source_listing.rb) and [native buttons](../ui/compact_button.rb) |
+| Packaging | 21 | 21 | Keep build order visible in each builder and common work in [Stage](../packaging/stage.rb). |
+
+### How to judge the remaining findings
+
+| Advisories | Review decision |
+| --- | --- |
+| 91 statement counts | Keep related widget declarations, schema definitions and ordered safety checks together. Review the editor's update path before adding another mode. |
+| 72 instance variable assumptions | 70 concern view state set during construction, rendering or selection. Exercise that lifecycle with the real window. Workspace clears its plan on host selection. Itamae initializes backend options. |
+| 8 repeated calls, down from 34 | Six set properties on different widgets. One recurses through hashes and arrays. Line wrapping recalculates available width after a possible row change. |
+| 24 utility functions or feature envy | Formatting belongs close to its view. Reading several attributes from the same file stat keeps the permission decision together. |
+| 20 control parameters, Boolean defaults, nil checks or repeated conditions | Preserve explicit widget states and independent busy guards. A false trust value must never trigger a second lookup. |
+| 19 size, parameter or data grouping findings | Keep path and host explicit in history queries. Revisit Workspace if it needs to manage concurrent operations. |
+| 8 other findings | Two private bang methods implement Specinfra callbacks. Four rescue variables follow RuboCop naming. Two nested loops stage Linux libraries and check macOS dependencies. |
+
+### Regression checks worth keeping
+
+- A first draft beside a committed `Node.json` used to create a second file on Linux. The next checkout review would reject the pair. [RepositoryTest](../test/repository_test.rb) now checks the failure occurs before writing and that Git stays clean.
+- A file occupying the state directory now produces an actionable error. [StoreTest](../test/store_test.rb) verifies that it survives unchanged and that linked directories cannot redirect database creation.
+- [RoleOrderTest](../test/role_order_test.rb) checks all six permutations of three roles. [WindowTest](../test/window_test.rb) covers invalid drafts, precise decimals, external edits and trust labels. [SourceListingTest](../test/source_listing_test.rb) reconstructs Unicode JSON at five widths.
+- Repeat trust checks after slow operations. [ConvergeTest](../test/converge_test.rb) revokes approval during a dry run and verifies that execution stops.
+
+The Linux package at `c5110da` passed the GTK walkthrough against a fresh Ubuntu guest. Preview after Apply found no changes. In a separate guest, [the recovery lab](../test/ssh_recovery.rb) ran with the packaged Ruby runtime. An interrupted transfer left the original file intact, a partial write recovered after restart and two drift repairs converged. The two disconnects left two mode 0700 scratch directories owned by the deployment account. On a persistent host, inspect the exact path from the failure message before cleanup. The lab disposed of the guest.
+
+After the Git changes at `cfae6ba`, the rebuilt Linux x86-64 package passed its self-check and SHA-256 check. A fresh pair of Ubuntu guests passed [the two-host journey](../test/ssh_journey.rb). The client refused unknown, mismatched and revoked host keys, then accepted the verified key. Changing HEAD invalidated Apply. Independent SSH checks confirmed the expected contents and modes for both hosts. These checks use disposable accounts and do not certify a release signature.
 
 ## Earlier Reek review
 
