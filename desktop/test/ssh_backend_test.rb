@@ -64,6 +64,20 @@ class SshBackendTest < Minitest::Test
     refute_includes error.message, 'private data'
   end
 
+  def test_replacing_log_handlers_cannot_remove_the_limit
+    logged = []
+    @backend.stdout_handler = ->(chunk) { logged << [:out, chunk] }
+    @backend.stderr_handler = ->(chunk) { logged << [:err, chunk] }
+    @session.reply = ['exit-status', 0]
+    @session.stdout = 'ok'
+    @session.stderr = 'warning'
+    @backend.run_command('first')
+    @session.stderr = 'x' * Ecmo::SshBackend::MAX_OUTPUT_BYTES
+    assert_raises(Ecmo::Problem) { @backend.run_command('second') }
+    assert_equal [[:out, 'ok'], [:err, 'warning'], [:out, 'ok']], logged
+    assert @session.closed
+  end
+
   def test_uploads_go_straight_to_the_requested_destination
     scp = @backend.get_config(:scp)
     def scp.upload!(*args) = args
