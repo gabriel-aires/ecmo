@@ -10,6 +10,22 @@ Install Git at `/usr/bin/git` on Linux or macOS, or `C:\Program Files\Git\cmd\gi
 
 [Review slides (PDF)](output/pdf/ecmo-desktop-review.pdf) · [Code map and diagrams](docs/code-map.md) · [Architecture decisions](docs/adr/README.md) · [Test record](docs/validation.md) · [Build and distribution](packaging/README.md)
 
+## Install or upgrade on Linux
+
+For a signed Linux x86-64 build, use a trusted copy of [the installer](packaging/install-linux.sh) from this checkout. It requires Bash, GNU coreutils, tar, flock, OpenSSH, Git and GTK 3. No system Ruby or administrator account is needed. There is no production release key yet. The version below illustrates the process.
+
+1. [Verify the release key](packaging/signing.md#operator) independently. Save the allowed-signers line in `~/.ssh/ecmo-release-signers` with mode 0600. Never use a key supplied only with the download.
+2. Download `ecmo-libui-linux-x86_64.tar.gz` and its `.sig` into the same folder. Close ECMO. From `desktop/`, supply the version you expect.
+
+   ```sh
+   bash packaging/install-linux.sh 0.1.0 "$HOME/Downloads"
+   "$HOME/.local/bin/ecmo-desktop" --check
+   ```
+
+3. Launch `~/.local/bin/ecmo-desktop`. To upgrade, repeat with a newer version. The installer checks the signature before extraction and runs the new copy's self-check before switching the launcher. Older copies stay under `~/.local/opt/ecmo-desktop/`. A failed check leaves the current launcher in place. The installer refuses to replace unrelated files or follow linked installation directories.
+
+To uninstall, close the app, confirm the launcher points into that folder with `readlink ~/.local/bin/ecmo-desktop`, then remove that link and the version folders with your file manager. Your checkout, SSH profile and local state in `~/.local/share/ecmo` remain. That state includes trust decisions. Revoke trust before uninstalling if you plan to reuse the state without prior approvals.
+
 ## First session
 
 1. Configure a direct SSH alias in a trusted `~/.ssh/config`. Specify a non-root user with a writable home and a public key. Load an encrypted private key into your local agent beforehand. ECMO does not enable agent forwarding, password prompts, proxy commands or automatic sudo.

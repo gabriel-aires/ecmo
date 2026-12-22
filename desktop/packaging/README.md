@@ -33,6 +33,8 @@ bundle exec ruby packaging/linux.rb
 ./build/ecmo-libui/ecmo --check
 ```
 
+Run `bash test/linux_install.sh` after packaging. It uses a disposable home and test key to exercise the [Linux installer](../README.md#install-or-upgrade-on-linux) with two version labels on the same archive. It also checks damaged downloads, a signed package that fails its self-check, occupied paths and downgrade refusal.
+
 Run the extracted launcher on a machine without a development Ruby installation. Check Git is installed at `/usr/bin/git` and that GTK 3 and a compatible glibc are installed. Use the main guide's disposable SSH exercise. Check that a moved installation, a symlink to the launcher and paths containing spaces all work. The headless check exercises worker messaging, Git, starter files and SQLite. It does not connect to SSH or launch GTK.
 
 ## Generate release metadata
