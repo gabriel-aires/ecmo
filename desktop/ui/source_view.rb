@@ -49,8 +49,7 @@ module Ecmo
 
     def show_plain(visible)
       @plain.visible = visible
-      @code.visible = !visible
-      @wrap.enabled = !visible
+      @code.visible = @wrap.enabled = !visible
       @toggle.text = visible ? 'Highlight' : 'Plain text'
     end
 
@@ -70,10 +69,11 @@ module Ecmo
 
     def refresh(workspace, trusted:)
       select_file(workspace.repository, workspace.entry_path)
+      pending = workspace.repository_open? && !trusted
       @consent.checked = false
-      @consent.enabled = !trusted && !workspace.busy && workspace.repository_open?
+      @consent.enabled = pending && !workspace.busy
       @trust.enabled = false
-      @approval.visible = workspace.repository_open? && !trusted
+      @approval.visible = pending
     end
 
     private
@@ -100,7 +100,8 @@ module Ecmo
       path = @paths&.fetch(index, nil) if index >= 0
       source = path ? @repo.files.fetch(path) : 'Open or create a repository to review its committed files.'
       @plain.text = source
-      @code.display(path, source, wrap: @wrap.checked?)
+      columns = @wrap.checked? ? SourceListing::WRAPPED_COLUMNS : SourceListing::MAX_COLUMNS
+      @code.display(path, source, columns: columns)
     end
   end
 end

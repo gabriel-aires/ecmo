@@ -8,6 +8,8 @@ module Ecmo
   class SourceListing
     LANGUAGES = { '.rb' => 'ruby', '.erb' => 'erb', '.json' => 'json' }.freeze
     LIMIT = 'Large file. Open Plain text or Edit JSON for the full file.'
+    WRAPPED_COLUMNS = 70
+    MAX_COLUMNS = 2000
     INK = '#202d42'
     MUTED = '#596c80'
     PALETTE = {
@@ -18,10 +20,12 @@ module Ecmo
 
     attr_reader :runs, :height, :width
 
-    def initialize(path, source, wrap: true)
+    def initialize(path, source, columns: WRAPPED_COLUMNS)
+      raise ArgumentError, 'Invalid line width' unless columns.is_a?(Integer) && columns.between?(1, MAX_COLUMNS)
+
       @runs = []
       @height = @width = @column = @number = 0
-      @limit = wrap ? 70 : 2000
+      @limit = columns
       catch(:oversized) do
         throw :oversized if source.bytesize > 32_768
         text = source.gsub("\r\n", "\n").tr("\r", '␍')
@@ -53,28 +57,30 @@ module Ecmo
 
     def append(part, ink)
       part.gsub("\t", '    ').each_line do |line|
-        start_line if @column.zero?
+        if @column.zero?
+          @number += 1
+          start_line(@number.to_s)
+        end
         write(line.chomp, ink)
         @column = 0 if line.end_with?("\n")
       end
     end
 
-    def start_line(continued: false)
+    def start_line(prefix)
       @height += 1
       throw :oversized if @height > 900
 
-      @number += 1 unless continued
-      prefix = continued ? '↳' : @number.to_s
       separator = "\n" if @height > 1
       @runs << ["#{separator}#{prefix.rjust(3)}   ", MUTED]
       @column = 0
     end
 
     def write(text, ink)
-      start_line(continued: true) if text.length <= @limit && @column + text.length > @limit
-
       until text.empty?
-        start_line(continued: true) if @column == @limit
+        length = text.length
+        remaining = @limit - @column
+        # Keep short tokens together. Split longer ones across as many rows as needed.
+        start_line('↳') if remaining.zero? || (length <= @limit && length > remaining)
         fragment = text.slice!(0, @limit - @column)
         @runs << [fragment, ink]
         @column += fragment.length

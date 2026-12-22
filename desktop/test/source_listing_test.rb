@@ -21,12 +21,30 @@ class SourceListingTest < Minitest::Test
     source = "#{'あ' * 70}z\ntwo"
     listing = Ecmo::SourceListing.new('a.txt', source)
     assert_equal "  1   #{'あ' * 70}\n  ↳   z\n  2   two", listing.runs.map(&:first).join
-    wide = Ecmo::SourceListing.new('a.txt', source, wrap: false)
+    wide = Ecmo::SourceListing.new('a.txt', source, columns: Ecmo::SourceListing::MAX_COLUMNS)
     assert_equal 71, wide.width
     ruby = Ecmo::SourceListing.new('a.rb', "#{' ' * 68}value")
     assert_includes ruby.runs.map(&:first).join, '↳   value'
     assert_equal 2, wide.height
     assert_equal "  1   #{source.sub("\n", "\n  2   ")}", wide.runs.map(&:first).join
+  end
+
+  def test_wrapping_keeps_all_bytes_and_physical_line_numbers
+    source = %({"name":"#{'café ' * 40}", "n":22}\n\n{}).freeze
+    [1, 4, 7, 70, 2000].each do |width|
+      listing = Ecmo::SourceListing.new('node.json', source, columns: width)
+      rows = listing.runs.map(&:first).join.lines(chomp: true)
+      assert_equal %w[1 2 3], rows.map { |row| row[0, 3].strip } - ['↳']
+      reconstructed = rows.map { |row| row.start_with?('  ↳') ? row[6..] : "\n#{row[6..]}" }.join
+      assert_equal "\n#{source}", reconstructed
+      assert_operator listing.width, :<=, width
+    end
+  end
+
+  def test_invalid_widths_cannot_stall_wrapping_or_exceed_the_canvas
+    [0, -1, 1.5, 2001].each do |width|
+      assert_raises(ArgumentError) { Ecmo::SourceListing.new('a.rb', 'x', columns: width) }
+    end
   end
 
   def test_no_silent_truncation
