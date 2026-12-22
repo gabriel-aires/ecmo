@@ -9,6 +9,7 @@ SimpleCov.start do
   cover '{engine,ui}/**/*.rb'
   cover 'packaging/distribution.rb'
   cover 'packaging/signature.rb'
+  cover 'packaging/release.rb'
   skip '/test/'
   skip '/build/'
 end

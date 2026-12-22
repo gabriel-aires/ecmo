@@ -29,6 +29,24 @@ Use the original filename. Verify the Homebrew cask or Scoop manifest the same w
 
 Use a dedicated, protected release key outside the checkout. Prefer a hardware-backed key or an encrypted key in an agent. Never reuse a host login key. Do not send private keys to the build job. Register the public key and verify the expected identity first. On compromise stop distribution, withdraw the key, communicate the replacement out of band and rebuild from a reviewed revision. Remove the old key from verifiers.
 
+### Prepare a matched set
+
+Use a private workspace with a single writer. Inspect the inputs and finish platform signing first. The example selects Linux only. Choose `brew` for Linux and both Macs, `scoop` for Windows, or `all` for all four archives. Use a new output directory for each attempt.
+
+```sh
+set -eu
+export ECMO_RELEASE_SIGNERS="$HOME/.ssh/ecmo-release-signers"
+version=0.1.0
+ruby packaging/release.rb prepare linux "$version" dist build/publish "$HOME/.ssh/ecmo-release.pub"
+ruby packaging/release.rb verify linux "$version" build/publish
+```
+
+The [release helper](release.rb) copies only the selected archives, signs each copy and checks the signer. It generates and signs the corresponding Homebrew or Scoop metadata. It verifies the complete set in a temporary directory before renaming it into place. A wrong signer, missing artifact or existing output stops preparation. Nothing is uploaded. Publish only the contents of the output directory, never your build tree or signing material.
+
+Re-download the draft assets into a separate empty directory. Repeat `verify` against that directory with the same reviewed generator and pinned signers. This checks exact filenames and regenerates the manifest from the signed bytes, so a signed manifest from another build also fails. Use the same source revision and Ruby environment for both runs. The build and signing machines must be trusted. The helper cannot confirm that a binary corresponds to a reviewed commit, or that Apple or Microsoft has authenticated it.
+
+### Inspect individual files
+
 From a trusted checkout, after platform signing and final packaging, check the exact reviewed source tag and copy only reviewed artifacts to a clean private staging directory. The helper uses OpenSSH to sign stdin and writes a new adjacent signature. It refuses to overwrite existing signatures.
 
 ```sh
