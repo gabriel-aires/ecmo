@@ -23,14 +23,26 @@ module StarterPath
       test ! -L #{name}
       if test -e #{name}; then
         test #{kind} #{name}
-        test "$(stat -c %u #{name})" = "$(id -u)"
-        if test -f #{name}; then test "$(stat -c %h #{name})" = 1; fi
+        case "$(uname -s)" in
+          Linux) owner=$(stat -c %u #{name}); links=$(stat -c %h #{name}) ;;
+          OpenBSD|FreeBSD) owner=$(stat -f %u #{name}); links=$(stat -f %l #{name}) ;;
+          *) exit 1 ;;
+        esac
+        test "$owner" = "$(id -u)"
+        if test -f #{name}; then test "$links" = 1; fi
       fi
     SH
     [name, mode]
   end
 
   def self.verify(name, mode)
-    "test ! -L #{name} && test \"$(stat -c %a #{name})\" = #{mode.delete_prefix('0')}"
+    <<~SH
+      test ! -L #{name} || exit 1
+      case "$(uname -s)" in
+        Linux) test "$(stat -c %a #{name})" = #{mode.delete_prefix('0')} ;;
+        OpenBSD|FreeBSD) test "$(stat -f %Mp%Lp #{name})" = #{mode} ;;
+        *) exit 1 ;;
+      esac
+    SH
   end
 end
