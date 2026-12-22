@@ -37,7 +37,7 @@ Run the extracted launcher on a machine without a development Ruby installation.
 
 ## Generate release metadata
 
-Follow the [release signing guide](signing.md) to authenticate archives before inspection and sign the resulting manifests. The signature binds the selected version and filename.
+Follow the [release signing guide](signing.md) to authenticate archives before inspection and sign the resulting manifests. The signature binds the selected version and filename. For a release, use [prepare and verify](signing.md#prepare-a-matched-set) to keep the archives and manifests together. The individual commands below are useful for diagnosing one artifact.
 
 These examples use a placeholder version. Release mode requires an independent allowed-signers file and checks the adjacent OpenSSH signature before listing each archive and calculating SHA-256. Local mode accepts unsigned inputs and emits only local file URLs. Use a private staging folder without concurrent writers. The generator does not upload anything or verify platform signatures.
 

@@ -3,7 +3,7 @@
 require 'minitest/autorun'
 require 'tmpdir'
 require 'fileutils'
-require_relative '../packaging/distribution'
+require_relative '../packaging/release'
 
 class DistributionTest < Minitest::Test
   def setup
@@ -64,6 +64,44 @@ class DistributionTest < Minitest::Test
     assert_raises(ArgumentError) { @release.linux_cask }
     local = Distribution::Release.new('0.1.0', @dir, local: true)
     assert_includes local.linux_cask, 'file://'
+  end
+
+  def test_prepare_isolated_release_and_verify_downloads
+    archive(Distribution::LINUX, 'ecmo-libui/ecmo')
+    output = File.join(@dir, 'release files')
+    release = Distribution::ReleaseSet.new('linux', '0.1.0', @signers)
+    release.prepare(@dir, output, @key)
+    assert release.verify(output)
+    assert_equal 4, Dir.children(output).size
+    assert_raises(ArgumentError) { release.prepare(@dir, output, @key) }
+
+    extra = File.join(output, 'private')
+    File.write(extra, 'not for distribution')
+    assert_raises(ArgumentError) { release.verify(output) }
+    File.unlink(extra)
+
+    # A separately signed manifest from the wrong build must also fail.
+    manifest = File.join(output, 'ecmo-desktop.rb')
+    File.write(manifest, 'another build')
+    File.unlink("#{manifest}.sig")
+    Distribution::Signature.new('0.1.0', manifest).sign(@key)
+    assert_raises(ArgumentError) { release.verify(output) }
+  end
+
+  def test_partial_or_untrusted_release_never_reaches_destination
+    archive(Distribution::WINDOWS, 'ecmo-desktop/ecmo-desktop.exe')
+    output = File.join(@dir, 'release')
+    assert_raises(ArgumentError) { Distribution::ReleaseSet.new('unknown', '0.1.0', @signers) }
+    release = Distribution::ReleaseSet.new('all', '0.1.0', @signers)
+    assert_raises(ArgumentError) { release.prepare(@dir, output, @key) }
+    refute File.exist?(output)
+    release = Distribution::ReleaseSet.new('scoop', '0.1.0', @signers)
+    File.write(@signers, "wrong #{File.read("#{@key}.pub")}")
+    assert_raises(ArgumentError) { release.prepare(@dir, output, @key) }
+    refute File.exist?(output)
+    File.write(@signers, "ecmo-desktop #{File.read("#{@key}.pub")}")
+    release.prepare(@dir, output, @key)
+    assert release.verify(output)
   end
 
   def test_scoop_hash_and_shortcut
