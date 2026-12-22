@@ -8,6 +8,7 @@ require 'timeout'
 module Ecmo
   # Send exactly one request to a fresh process. Recipe logs stay off the JSON channel.
   class Client
+    MAX_REPLY_BYTES = 2 * 1024 * 1024
     WORKER = File.expand_path('worker.rb', __dir__)
     # On macOS RbConfig can retain the build host's installation prefix.
     # An extracted package must use its own interpreter, even after a move.
@@ -17,7 +18,7 @@ module Ecmo
              RbConfig.ruby
            end
 
-    # Allow the 120-second SSH deadline to unwind before the parent intervenes.
+    # Give the 120-second SSH operation time to unwind before the parent intervenes.
     def initialize(deadline: 150)
       @deadline = deadline
     end
@@ -30,14 +31,28 @@ module Ecmo
 
     private
 
+    def parse_reply(reply)
+      result = JSON.parse(reply.to_s, symbolize_names: true)
+      case result
+      in { error: String => message, **nil } then { error: message }
+      in { identity: { target: String, key: String }, health: Hash } unless result.key?(:error) then result
+      else raise JSON::ParserError
+      end
+    rescue JSON::ParserError
+      { error: 'Worker returned an unreadable result. Inspect the host before retrying.' }
+    end
+
     def exchange(input, output, child, payload)
       Timeout.timeout(@deadline) do
         input.write(JSON.generate(payload))
         input.close
-        reply = output.read
+        reply = output.read(MAX_REPLY_BYTES + 1)
+        if reply && reply.bytesize > MAX_REPLY_BYTES
+          return { error: 'Worker reply exceeded 2 MiB. Check host state and split large recipes.' }
+        end
         raise 'Worker stopped' unless child.value.success?
 
-        JSON.parse(reply, symbolize_names: true)
+        parse_reply(reply)
       end
     rescue Timeout::Error
       { error: 'Worker timed out. Check for running jobs and inspect the host before retrying.' }

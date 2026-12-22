@@ -7,12 +7,25 @@ require_relative 'problem'
 module Ecmo
   # Adapt Specinfra to an existing, verified, unprivileged session.
   class SshBackend < Specinfra::Backend::Ssh
+    MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+
     def initialize(session, user, host)
       super(ssh: session, ssh_options: { user: user }, host: host, disable_sudo: true, ssh_without_env: true)
       set_config(:scp, Net::SCP.new(session))
+      self.stdout_handler = self.stderr_handler = method(:count_output)
     end
 
     private
+
+    # Specinfra invokes these callbacks while accumulating each command's
+    # output. Stop reading both streams once their shared budget is spent.
+    def count_output(chunk)
+      @received += chunk.bytesize
+      return if @received <= MAX_OUTPUT_BYTES
+
+      get_config(:ssh).shutdown!
+      raise Problem, 'SSH command output exceeded 4 MiB. Inspect the host and reduce command output.'
+    end
 
     # Specinfra normally uploads to /tmp/<basename> and then moves the file.
     # Itamae already supplied a destination under the private scratch directory.
@@ -22,6 +35,7 @@ module Ecmo
 
     # Check the raw reply before CommandResult defaults a missing status to 0.
     def ssh_exec!(command)
+      @received = 0
       reply = super
       return reply if reply[:exit_status].is_a?(Integer) && !reply[:exit_signal]
 
