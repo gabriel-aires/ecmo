@@ -1,0 +1,51 @@
+name: Desktop BSD hosts
+on:
+  push:
+    branches: [main, 'codex/desktop-*']
+    paths: &paths
+      - '.github/workflows/bsd.yml'
+      - 'desktop/engine/**'
+      - 'desktop/ui/**'
+      - 'desktop/recipes/**'
+      - 'desktop/packaging/libui.gemfile*'
+      - 'desktop/test/bsd/**'
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  guest:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [openbsd, freebsd]
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      BUNDLE_GEMFILE: packaging/libui.gemfile
+      BUNDLE_PATH: ../build/runtime
+      BUNDLE_FROZEN: 'true'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '4.0.9'
+          bundler: '4.0.20'
+          working-directory: desktop
+      - name: Install QEMU and ISO tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 genisoimage acl
+          if [[ -c /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+      - run: bundle install --jobs 4 --retry 2
+      - name: Inspect, apply, repair drift and verify convergence
+        run: bash test/bsd/guest.sh ${{ matrix.os }}
