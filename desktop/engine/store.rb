@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-require 'fileutils'
 require 'sequel'
-require_relative 'problem'
+require_relative 'private_storage'
 
 module Ecmo
   # Only local preferences and outcomes. No SSH credentials, plan tokens,
@@ -18,8 +17,7 @@ module Ecmo
     end
 
     def initialize(dir = ENV.fetch('ECMO_DATA_DIR') { Store.default_directory })
-      file = File.expand_path('desktop.sqlite3', dir)
-      Gem.win_platform? ? check_windows_directory(File.dirname(file)) : check_posix_storage(file)
+      file = PrivateStorage.new(dir).prepare
       @db = Sequel.sqlite(file, timeout: 3000, max_connections: 1)
       create_schema
       @runs = Sequel::Model(@db[:runs])
@@ -87,46 +85,6 @@ module Ecmo
     end
 
     private
-
-    def check_windows_directory(dir)
-      script = File.expand_path('private_state.ps1', __dir__)
-      powershell = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
-      return if system(powershell, '-NoProfile', '-NonInteractive', '-File', script, dir,
-                       out: File::NULL, err: File::NULL)
-
-      raise Problem, 'Cannot verify private Windows storage. Check PowerShell policy and folder permissions.'
-    end
-
-    def check_posix_storage(file)
-      dir = File.dirname(file)
-      FileUtils.mkdir_p(dir, mode: 0o700)
-      stat = File.lstat(dir)
-      unless stat.directory? && stat.owned? && stat.mode.nobits?(0o077)
-        raise Problem, 'ECMO needs a private data directory owned by you (0700).'
-      end
-
-      check_database_files(file)
-    end
-
-    # A writable approval database can authorize local Ruby. Check existing
-    # files before SQLite opens them, including files used for crash recovery.
-    def check_database_files(file)
-      [file, "#{file}-journal", "#{file}-wal", "#{file}-shm"].each do |path|
-        check_private_file(path)
-      end
-      File.write(file, '', mode: 'wx', perm: 0o600) unless File.exist?(file)
-    rescue SystemCallError
-      raise Problem, 'Cannot prepare the private activity database. Check permissions and retry.'
-    end
-
-    def check_private_file(path)
-      stat = File.lstat(path)
-      return if stat.file? && stat.owned? && stat.nlink == 1 && stat.mode.nobits?(0o077)
-
-      raise Problem, 'Use private SQLite files owned by your account (0600), without links.'
-    rescue Errno::ENOENT
-      # SQLite creates temporary recovery files only as needed.
-    end
 
     def create_schema
       @db.create_table?(:hosts) do
