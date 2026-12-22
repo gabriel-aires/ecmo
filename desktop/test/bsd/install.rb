@@ -34,6 +34,8 @@ def send_lines(console, lines)
 end
 
 def await_prompt(marker)
+  puts "Waiting for OpenBSD console marker #{marker}"
+  $stdout.flush
   Timeout.timeout(900) do
     File.open('console.log', 'rb') do |log|
       buffer = +''
@@ -54,11 +56,15 @@ UNIXSocket.open('console.sock') do |console|
   # verifies the entire ISO against a pinned digest before extracting them.
   lines = ['s', "cat >/tmp/answers <<'EOF'", *answers.lines(chomp: true), 'EOF', '/install -af /tmp/answers']
   send_lines(console, lines)
-  await_prompt('CONGRATULATIONS!')
+  sleep 1
+end
+await_prompt('CONGRATULATIONS!')
+UNIXSocket.open('console.sock') do |console|
   send_lines(console, [
                'test -f /tmp/ai/ai.done || exit',
                "echo 'set tty com0' >/mnt/etc/boot.conf",
                "echo 'cat /etc/ssh/ssh_host_ed25519_key.pub >/dev/console' >>/mnt/etc/rc.local",
                'reboot'
              ])
+  sleep 1
 end

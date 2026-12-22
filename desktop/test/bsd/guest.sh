@@ -6,6 +6,9 @@ os=${1:?pass openbsd or freebsd}
 desktop=$PWD
 lab=$(mktemp -d)
 cleanup() {
+  if [[ $? != 0 && -f $lab/console.log ]]; then
+    tail -c 1200 "$lab/console.log" | LC_ALL=C tr -cd '\11\12\40-\176' >&2
+  fi
   if [[ -n ${pid:-} ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" || true
@@ -99,5 +102,5 @@ for _ in {1..240}; do
   sleep 2
 done
 echo 'Timed out waiting for verified SSH' >&2
-tail -c 800 console.log >&2
+if [[ -s ssh.log ]]; then tail -c 300 ssh.log | LC_ALL=C tr -cd '\11\12\40-\176' >&2; fi
 exit 1
